@@ -27,7 +27,7 @@ func InitData() {
 		{
 			BaseModel:    global.BaseModel{ID: 1},
 			Name:         "管理员",
-			Keyword:      "admin",
+			Code:         "admin",
 			Remark:       "",
 			Sort:         1,
 			Status:       1,
@@ -36,7 +36,7 @@ func InitData() {
 		{
 			BaseModel:    global.BaseModel{ID: 2},
 			Name:         "普通用户",
-			Keyword:      "user",
+			Code:         "user",
 			Remark:       "",
 			Sort:         3,
 			Status:       1,
@@ -45,7 +45,7 @@ func InitData() {
 		{
 			BaseModel:    global.BaseModel{ID: 3},
 			Name:         "访客",
-			Keyword:      "guest",
+			Code:         "guest",
 			Remark:       "",
 			Sort:         5,
 			Status:       1,
@@ -691,7 +691,7 @@ func InitData() {
 
 			// 管理员拥有所有API权限
 			newRoleCasbin = append(newRoleCasbin, system.RoleCasbin{
-				Keyword: roles[0].Keyword,
+				Keyword: roles[0].Code,
 				Path:    api.Path,
 				Method:  api.Method,
 			})
@@ -711,7 +711,7 @@ func InitData() {
 
 			if funk.ContainsString(basePaths, api.Path) {
 				newRoleCasbin = append(newRoleCasbin, system.RoleCasbin{
-					Keyword: roles[1].Keyword,
+					Keyword: roles[1].Code,
 					Path:    api.Path,
 					Method:  api.Method,
 				})

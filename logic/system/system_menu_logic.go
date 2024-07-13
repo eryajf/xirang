@@ -29,9 +29,13 @@ func (l MenuLogic) Add(c *gin.Context, req interface{}) (data interface{}, rspEr
 	}
 
 	// 获取当前用户
-	ctxUser, err := userService.GetCurrentLoginUser(c)
-	if err != nil {
-		return nil, tools.NewMySqlError(fmt.Errorf("获取当前登陆用户信息失败"))
+	// ctxUser, err := userService.GetCurrentLoginUser(c)
+	// if err != nil {
+	// 	return nil, tools.NewMySqlError(fmt.Errorf("获取当前登陆用户信息失败"))
+	// }
+	// TODO: 暂时写死，目前没有开jwt认证
+	ctxUser := &system.User{
+		Username: "admin",
 	}
 
 	menu := system.Menu{
@@ -60,7 +64,7 @@ func (l MenuLogic) Add(c *gin.Context, req interface{}) (data interface{}, rspEr
 		ShowParent:      r.ShowParent,
 	}
 
-	err = menuService.Add(&menu)
+	err := menuService.Add(&menu)
 	if err != nil {
 		return nil, tools.NewMySqlError(fmt.Errorf("创建记录失败: %s", err.Error()))
 	}
@@ -110,13 +114,17 @@ func (l MenuLogic) Update(c *gin.Context, req interface{}) (data interface{}, rs
 	}
 
 	// 获取当前登陆用户
-	ctxUser, err := userService.GetCurrentLoginUser(c)
-	if err != nil {
-		return nil, tools.NewMySqlError(fmt.Errorf("获取当前登陆用户失败"))
+	// ctxUser, err := userService.GetCurrentLoginUser(c)
+	// if err != nil {
+	// 	return nil, tools.NewMySqlError(fmt.Errorf("获取当前登陆用户失败"))
+	// }
+	// TODO: 暂时写死，目前没有开jwt认证
+	ctxUser := &system.User{
+		Username: "admin",
 	}
 
 	oldData := new(system.Menu)
-	err = menuService.Find(filter, oldData)
+	err := menuService.Find(filter, oldData)
 	if err != nil {
 		return nil, tools.NewMySqlError(fmt.Errorf("获取记录失败: %s", err.Error()))
 	}
@@ -165,15 +173,12 @@ func (l MenuLogic) Delete(c *gin.Context, req interface{}) (data interface{}, rs
 	}
 	_ = c
 
-	for _, id := range r.MenuIds {
-		filter := tools.H{"id": int(id)}
-		if !menuService.Exist(filter) {
-			return nil, tools.NewMySqlError(fmt.Errorf("该ID对应的记录不存在"))
-		}
+	filter := tools.H{"id": int(r.ID)}
+	if !menuService.Exist(filter) {
+		return nil, tools.NewMySqlError(fmt.Errorf("该ID对应的记录不存在"))
 	}
-
 	// 删除接口
-	err := menuService.Delete(r.MenuIds)
+	err := menuService.Delete([]uint{r.ID})
 	if err != nil {
 		return nil, tools.NewMySqlError(fmt.Errorf("删除接口失败: %s", err.Error()))
 	}

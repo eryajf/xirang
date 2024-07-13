@@ -31,7 +31,7 @@ func (s RoleService) List(req *systemReq.RoleListReq) ([]*system.Role, error) {
 	if name != "" {
 		db = db.Where("name LIKE ?", fmt.Sprintf("%%%s%%", name))
 	}
-	keyword := strings.TrimSpace(req.Keyword)
+	keyword := strings.TrimSpace(req.Code)
 	if keyword != "" {
 		db = db.Where("keyword LIKE ?", fmt.Sprintf("%%%s%%", keyword))
 	}
@@ -61,7 +61,7 @@ func (s RoleService) ListCount(req *systemReq.RoleListReq) (int64, error) {
 	if name != "" {
 		db = db.Where("name LIKE ?", fmt.Sprintf("%%%s%%", name))
 	}
-	keyword := strings.TrimSpace(req.Keyword)
+	keyword := strings.TrimSpace(req.Code)
 	if keyword != "" {
 		db = db.Where("keyword LIKE ?", fmt.Sprintf("%%%s%%", keyword))
 	}
@@ -99,7 +99,7 @@ func (s RoleService) Delete(roleIds []uint) error {
 	// 删除成功就删除casbin policy
 	if err == nil {
 		for _, role := range roles {
-			roleKeyword := role.Keyword
+			roleKeyword := role.Code
 			rmPolicies := common.CasbinEnforcer.GetFilteredPolicy(0, roleKeyword)
 			if len(rmPolicies) > 0 {
 				isRemoved, _ := common.CasbinEnforcer.RemovePolicies(rmPolicies)

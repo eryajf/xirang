@@ -2,17 +2,17 @@ package request
 
 // RoleAddReq 添加资源结构体
 type RoleAddReq struct {
-	Name    string `json:"name" validate:"required,min=1,max=20"`
-	Keyword string `json:"keyword" validate:"required,min=1,max=20"`
-	Remark  string `json:"remark" validate:"min=0,max=100"`
-	Status  uint   `json:"status" validate:"oneof=1 2"`
-	Sort    uint   `json:"sort" validate:"gte=1,lte=999"`
+	Name   string `json:"name" validate:"required,min=1,max=20"`
+	Code   string `json:"code" validate:"required,min=1,max=20"`
+	Remark string `json:"remark" validate:"min=0,max=100"`
+	Status uint   `json:"status"`
+	Sort   uint   `json:"sort"`
 }
 
 // RoleListReq 列表结构体
 type RoleListReq struct {
 	Name     string `json:"name" form:"name"`
-	Keyword  string `json:"keyword" form:"keyword"`
+	Code     string `json:"code" form:"code"`
 	Status   uint   `json:"status" form:"status"`
 	PageNum  int    `json:"pageNum" form:"pageNum"`
 	PageSize int    `json:"pageSize" form:"pageSize"`
@@ -20,12 +20,12 @@ type RoleListReq struct {
 
 // RoleUpdateReq 更新资源结构体
 type RoleUpdateReq struct {
-	ID      uint   `json:"id" validate:"required"`
-	Name    string `json:"name" validate:"required,min=1,max=20"`
-	Keyword string `json:"keyword" validate:"required,min=1,max=20"`
-	Remark  string `json:"remark" validate:"min=0,max=100"`
-	Status  uint   `json:"status" validate:"oneof=1 2"`
-	Sort    uint   `json:"sort" validate:"gte=1,lte=999"`
+	ID     uint   `json:"id" validate:"required"`
+	Name   string `json:"name" validate:"required,min=1,max=20"`
+	Code   string `json:"code" validate:"required,min=1,max=20"`
+	Remark string `json:"remark" validate:"min=0,max=100"`
+	Status uint   `json:"status"`
+	Sort   uint   `json:"sort"`
 }
 
 // RoleDeleteReq 删除资源结构体

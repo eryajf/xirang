@@ -42,11 +42,11 @@ func (l RoleLogic) Add(c *gin.Context, req interface{}) (data interface{}, rspEr
 	}
 
 	role := system.Role{
-		Name:    r.Name,
-		Keyword: r.Keyword,
-		Remark:  r.Remark,
-		Status:  r.Status,
-		Sort:    r.Sort,
+		Name:   r.Name,
+		Code:   r.Code,
+		Remark: r.Remark,
+		Status: r.Status,
+		Sort:   r.Sort,
 		BaseOperator: global.BaseOperator{
 			Creator: ctxUser.Username,
 		},
@@ -100,34 +100,34 @@ func (l RoleLogic) Update(c *gin.Context, req interface{}) (data interface{}, rs
 
 	filter := tools.H{"id": r.ID}
 	if !roleService.Exist(filter) {
-		return nil, tools.NewValidatorError(fmt.Errorf("该角色名不已存在"))
+		return nil, tools.NewValidatorError(fmt.Errorf("该角色名已存在"))
 	}
 
-	// 当前用户角色排序最小值（最高等级角色）以及当前用户
-	minSort, ctxUser, err := userService.GetCurrentUserMinRoleSort(c)
+	// // 当前用户角色排序最小值（最高等级角色）以及当前用户
+	_, ctxUser, err := userService.GetCurrentUserMinRoleSort(c)
 	if err != nil {
 		return nil, tools.NewMySqlError(fmt.Errorf("获取当前用户最高角色等级失败: %s", err.Error()))
 	}
 
-	if minSort != 1 {
-		return nil, tools.NewValidatorError(fmt.Errorf("当前用户没有权限更新角色"))
-	}
+	// if minSort != 1 {
+	// 	return nil, tools.NewValidatorError(fmt.Errorf("当前用户没有权限更新角色"))
+	// }
 
-	// 不能更新比自己角色等级高或相等的角色
-	// 根据path中的角色ID获取该角色信息
+	// // 不能更新比自己角色等级高或相等的角色
+	// // 根据path中的角色ID获取该角色信息
 	roles, _ := roleService.GetRolesByIds([]uint{r.ID})
 	if len(roles) == 0 {
 		return nil, tools.NewMySqlError(fmt.Errorf("获取角色信息失败: %s", err.Error()))
 	}
 
-	if minSort >= roles[0].Sort {
-		return nil, tools.NewValidatorError(fmt.Errorf("不能更新比自己角色等级高或相等的角色"))
-	}
+	// if minSort >= roles[0].Sort {
+	// 	return nil, tools.NewValidatorError(fmt.Errorf("不能更新比自己角色等级高或相等的角色"))
+	// }
 
-	// 不能把角色等级更新得比当前用户的等级高
-	if minSort >= r.Sort {
-		return nil, tools.NewValidatorError(fmt.Errorf("不能把角色等级更新得比当前用户的等级高或相同"))
-	}
+	// // 不能把角色等级更新得比当前用户的等级高
+	// if minSort >= r.Sort {
+	// 	return nil, tools.NewValidatorError(fmt.Errorf("不能把角色等级更新得比当前用户的等级高或相同"))
+	// }
 	oldData := new(system.Role)
 	err = roleService.Find(filter, oldData)
 	if err != nil {
@@ -136,7 +136,7 @@ func (l RoleLogic) Update(c *gin.Context, req interface{}) (data interface{}, rs
 	role := system.Role{
 		BaseModel: oldData.BaseModel,
 		Name:      r.Name,
-		Keyword:   r.Keyword,
+		Code:      r.Code,
 		Remark:    r.Remark,
 		Status:    r.Status,
 		Sort:      r.Sort,
@@ -152,9 +152,9 @@ func (l RoleLogic) Update(c *gin.Context, req interface{}) (data interface{}, rs
 	}
 
 	// 如果更新成功，且更新了角色的keyword, 则更新casbin中policy
-	if r.Keyword != roles[0].Keyword {
+	if r.Code != roles[0].Code {
 		// 获取policy
-		rolePolicies := common.CasbinEnforcer.GetFilteredPolicy(0, roles[0].Keyword)
+		rolePolicies := common.CasbinEnforcer.GetFilteredPolicy(0, roles[0].Code)
 		if len(rolePolicies) == 0 {
 			return
 		}
@@ -164,7 +164,7 @@ func (l RoleLogic) Update(c *gin.Context, req interface{}) (data interface{}, rs
 			policyCopy := make([]string, len(policy))
 			copy(policyCopy, policy)
 			rolePoliciesCopy = append(rolePoliciesCopy, policyCopy)
-			policy[0] = r.Keyword
+			policy[0] = r.Code
 		}
 
 		//gormadapter未实现UpdatePolicies方法，等gorm更新---
@@ -266,7 +266,7 @@ func (l RoleLogic) GetApiList(c *gin.Context, req interface{}) (data interface{}
 		return nil, tools.NewMySqlError(fmt.Errorf("获取资源失败: " + err.Error()))
 	}
 
-	policies := common.CasbinEnforcer.GetFilteredPolicy(0, role.Keyword)
+	policies := common.CasbinEnforcer.GetFilteredPolicy(0, role.Code)
 
 	apis, err := apiService.ListAll()
 	if err != nil {
@@ -402,12 +402,12 @@ func (l RoleLogic) UpdateApis(c *gin.Context, req interface{}) (data interface{}
 	ctxRoles := ctxUser.Roles
 	ctxRolesPolicies := make([][]string, 0)
 	for _, role := range ctxRoles {
-		policy := common.CasbinEnforcer.GetFilteredPolicy(0, role.Keyword)
+		policy := common.CasbinEnforcer.GetFilteredPolicy(0, role.Code)
 		ctxRolesPolicies = append(ctxRolesPolicies, policy...)
 	}
 	// 得到path中的角色ID对应角色能够设置的权限接口集合
 	for _, policy := range ctxRolesPolicies {
-		policy[0] = roles[0].Keyword
+		policy[0] = roles[0].Code
 	}
 
 	// 根据apiID获取接口详情
@@ -419,7 +419,7 @@ func (l RoleLogic) UpdateApis(c *gin.Context, req interface{}) (data interface{}
 	reqRolePolicies := make([][]string, 0)
 	for _, api := range apis {
 		reqRolePolicies = append(reqRolePolicies, []string{
-			roles[0].Keyword, api.Path, api.Method,
+			roles[0].Code, api.Path, api.Method,
 		})
 	}
 
@@ -433,7 +433,7 @@ func (l RoleLogic) UpdateApis(c *gin.Context, req interface{}) (data interface{}
 	}
 
 	// 更新角色的权限接口
-	err = roleService.UpdateRoleApis(roles[0].Keyword, reqRolePolicies)
+	err = roleService.UpdateRoleApis(roles[0].Code, reqRolePolicies)
 	if err != nil {
 		return nil, tools.NewMySqlError(fmt.Errorf("更新角色的权限接口失败"))
 	}

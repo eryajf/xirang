@@ -1,8 +1,6 @@
 package system
 
 import (
-	"github.com/eryajf/xirang/middleware"
-
 	jwt "github.com/appleboy/gin-jwt/v2"
 	"github.com/gin-gonic/gin"
 )
@@ -13,13 +11,13 @@ func (s RoleRouter) InitRoleRoutes(r *gin.RouterGroup, authMiddleware *jwt.GinJW
 	role := r.Group("/role")
 	// 开启jwt认证中间件
 	role.Use(authMiddleware.MiddlewareFunc())
-	// 开启casbin鉴权中间件
-	role.Use(middleware.CasbinMiddleware())
+	// // 开启casbin鉴权中间件
+	// role.Use(middleware.CasbinMiddleware())
 	{
-		role.GET("/list", RoleController.List)
 		role.POST("/add", RoleController.Add)
 		role.POST("/update", RoleController.Update)
 		role.POST("/delete", RoleController.Delete)
+		role.GET("/list", RoleController.List)
 
 		role.GET("/getmenulist", RoleController.GetMenuList)
 		role.GET("/getapilist", RoleController.GetApiList)

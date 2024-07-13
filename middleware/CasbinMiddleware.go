@@ -34,7 +34,7 @@ func CasbinMiddleware() gin.HandlerFunc {
 		var subs []string
 		for _, role := range roles {
 			if role.Status == 1 {
-				subs = append(subs, role.Keyword)
+				subs = append(subs, role.Code)
 			}
 		}
 		// 获得请求路径URL

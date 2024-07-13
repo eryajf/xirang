@@ -6,7 +6,7 @@ type Menu struct {
 	global.BaseModel
 	global.BaseOperator
 	ParentId        uint   `gorm:"default:0;comment:'父菜单编号(编号为0时表示根菜单)'" json:"parentId"`
-	MenuType        uint   `json:"menuType" gorm:"size:1;comment:菜单类型 0:菜单 1:按钮 2:iframe 3:外链"` //菜单类型
+	MenuType        uint   `json:"menuType" gorm:"size:1;comment:菜单类型 0:菜单 1:iframe 2:外链 3:按钮"` //菜单类型
 	Title           string `gorm:"type:varchar(50);comment:'菜单标题(中文名)'" json:"title"`
 	Name            string `gorm:"type:varchar(50);comment:'菜单名f称(英文名, 可用于国际化)'" json:"name"`
 	Path            string `gorm:"type:varchar(100);comment:'菜单访问路径'" json:"path"`
@@ -18,7 +18,7 @@ type Menu struct {
 	EnterTransition string `gorm:"type:varchar(50);comment:'当前页面进场动画'" json:"enterTransition"`
 	LeaveTransition string `gorm:"type:varchar(50);comment:'当前页面离场动画'" json:"leaveTransition"`
 	ActivePath      string `gorm:"type:varchar(100);comment:'将某个菜单激活'" json:"activePath"`
-	Auths           string `gorm:"type:varchar(100);comment:'按钮级别权限设置'" json:"auths"`
+	Auths           string `gorm:"type:varchar(100);comment:'按钮权限标识'" json:"auths"`
 	FrameSrc        string `gorm:"type:varchar(100);comment:'需要内嵌的iframe链接地址'" json:"frameSrc"`
 	FrameLoading    bool   `gorm:"size:1;comment:'内嵌的iframe页面是否开启首次加载动画'" json:"frameLoading"`
 	KeepAlive       bool   `gorm:"size:1;;comment:'是否缓存该路由页面'" json:"keepAlive"`
