@@ -57,6 +57,14 @@ func (m UserController) ChangeUserStatus(c *gin.Context) {
 	})
 }
 
+// GetUserRoleIds 获取用户所属角色的ID列表
+func (m UserController) GetUserRoleIds(c *gin.Context) {
+	req := new(systemReq.GetUserRoleIdsReq)
+	tools.Run(c, req, func() (interface{}, interface{}) {
+		return UserLogic.GetUserRoleIds(c, req)
+	})
+}
+
 // GetUserInfo 获取当前登录用户信息
 func (uc UserController) GetUserInfo(c *gin.Context) {
 	req := new(systemReq.UserGetUserInfoReq)

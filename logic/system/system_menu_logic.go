@@ -96,7 +96,7 @@ func (l MenuLogic) List(c *gin.Context, req interface{}) (data interface{}, rspE
 
 	return response.MenuListRsp{
 		Total: count,
-		Menus: rets,
+		List:  rets,
 	}, nil
 }
 

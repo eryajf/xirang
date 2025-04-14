@@ -86,7 +86,7 @@ func (l RoleLogic) List(c *gin.Context, req interface{}) (data interface{}, rspE
 
 	return systemRsp.RoleListRsp{
 		Total: count,
-		Roles: rets,
+		List:  rets,
 	}, nil
 }
 

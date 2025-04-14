@@ -11,5 +11,5 @@ type ApiTreeRsp struct {
 
 type ApiListRsp struct {
 	Total int64        `json:"total"`
-	Apis  []system.Api `json:"apis"`
+	List  []system.Api `json:"list"`
 }

@@ -64,7 +64,7 @@ func (l DeptLogic) List(c *gin.Context, req interface{}) (data interface{}, rspE
 	}
 
 	return systemRsp.DeptListRsp{
-		Depts: rets,
+		List: rets,
 	}, nil
 }
 

@@ -70,7 +70,7 @@ func (l ApiLogic) List(c *gin.Context, req interface{}) (data interface{}, rspEr
 
 	return systemRsp.ApiListRsp{
 		Total: count,
-		Apis:  rets,
+		List:  rets,
 	}, nil
 }
 

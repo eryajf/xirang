@@ -38,7 +38,7 @@ func (l OperationLogLogic) List(c *gin.Context, req interface{}) (data interface
 
 	return systemRsp.LogListRsp{
 		Total: count,
-		Logs:  rets,
+		List:  rets,
 	}, nil
 
 	// 获取

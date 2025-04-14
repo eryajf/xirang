@@ -87,9 +87,36 @@ func (l UserLogic) List(c *gin.Context, req interface{}) (data interface{}, rspE
 		return nil, tools.NewMySqlError(fmt.Errorf("获取用户总数失败：" + err.Error()))
 	}
 
+	var rests []systemRsp.UserList
+	for _, u := range rets {
+		deptTmp := new(system.Dept)
+		err := deptService.Find(tools.H{"id": u.DeptID}, deptTmp)
+		if err != nil {
+			return nil, tools.NewMySqlError(fmt.Errorf("在MySQL查询部门失败：" + err.Error()))
+		}
+		rests = append(rests, systemRsp.UserList{
+			ID:            u.ID,
+			Username:      u.Username,
+			Nickname:      u.Nickname,
+			Gender:        u.Gender,
+			GivenName:     u.GivenName,
+			Email:         u.Email,
+			Mobile:        u.Mobile,
+			PostalAddress: u.PostalAddress,
+			JobNumber:     u.JobNumber,
+			Position:      u.Position,
+			Introduction:  u.Introduction,
+			Status:        u.Status,
+			CreatedAt:     u.CreatedAt.Format("2006-01-02 15:04:05"),
+			Dept: systemRsp.Dept{
+				ID:   deptTmp.ID,
+				Name: deptTmp.Name,
+			}})
+	}
+
 	return systemRsp.UserListRsp{
 		Total: int(count),
-		Users: rets,
+		List:  rests,
 	}, nil
 }
 
@@ -262,6 +289,34 @@ func (l UserLogic) ChangeUserStatus(c *gin.Context, req interface{}) (data inter
 		return nil, tools.NewMySqlError(fmt.Errorf("在MySQL更新用户状态失败: " + err.Error()))
 	}
 	return nil, nil
+}
+
+// GetUserRoleIds 获取用户所属角色ID列表
+func (l UserLogic) GetUserRoleIds(c *gin.Context, req interface{}) (data interface{}, rspError interface{}) {
+	r, ok := req.(*systemReq.GetUserRoleIdsReq)
+	if !ok {
+		return nil, tools.ReqAssertErr
+	}
+	_ = c
+
+	// 校验工作
+	filter := tools.H{"id": r.ID}
+	if !userService.Exist(filter) {
+		return nil, tools.NewValidatorError(fmt.Errorf("该用户不存在"))
+	}
+
+	user := new(system.User)
+	err := userService.Find(filter, user)
+	if err != nil {
+		return nil, tools.NewMySqlError(fmt.Errorf("在MySQL查询用户失败: " + err.Error()))
+	}
+
+	roleIds := make([]uint, 0)
+	for _, role := range user.Roles {
+		roleIds = append(roleIds, role.ID)
+	}
+
+	return roleIds, nil
 }
 
 // GetUserInfo 获取用户信息
