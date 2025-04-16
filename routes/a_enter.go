@@ -2,15 +2,16 @@ package routes
 
 import (
 	"fmt"
+	"io"
 	"net/http"
 	"time"
 
 	"github.com/eryajf/xirang/config"
 	"github.com/eryajf/xirang/middleware"
 	"github.com/eryajf/xirang/public/common"
+	"github.com/eryajf/xirang/public/pkged"
 	"github.com/eryajf/xirang/routes/example"
 	"github.com/eryajf/xirang/routes/system"
-	"github.com/eryajf/xirang/ui"
 
 	"github.com/gin-gonic/gin"
 )
@@ -27,16 +28,18 @@ func InitRoutes() *gin.Engine {
 	//设置模式
 	gin.SetMode(config.Conf.System.Mode)
 
-	// 创建带有默认中间件的路由:
 	// 日志与恢复中间件
 	r := gin.Default()
-	// 创建不带中间件的路由:
-	// r := gin.New()
-	// r.Use(gin.Recovery())
 
-	r.Use(middleware.Serve("/", middleware.EmbedFolder(ui.Dist, "dist")))
+	// 静态资源中间件
+	r.Use(middleware.Serve("/", middleware.EmbedFolder(pkged.FS(), "ui/dist")))
 	r.NoRoute(func(c *gin.Context) {
-		data, err := ui.Dist.ReadFile("dist/index.html")
+		fileObj, err := pkged.FS().Open("ui/dist/index.html")
+		if err != nil {
+			_ = c.AbortWithError(http.StatusInternalServerError, err)
+			return
+		}
+		data, err := io.ReadAll(fileObj)
 		if err != nil {
 			_ = c.AbortWithError(http.StatusInternalServerError, err)
 			return

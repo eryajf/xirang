@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"embed"
 	"fmt"
 	"net/http"
 	"os"
@@ -11,11 +12,17 @@ import (
 	"github.com/eryajf/xirang/config"
 	"github.com/eryajf/xirang/middleware"
 	"github.com/eryajf/xirang/public/common"
+	"github.com/eryajf/xirang/public/pkged"
 	"github.com/eryajf/xirang/routes"
 	"github.com/eryajf/xirang/service"
 )
 
+//go:embed ui/dist
+var embedFS embed.FS
+
 func main() {
+	// 设置静态资源
+	pkged.SetFS(embedFS)
 
 	// 加载配置文件到全局配置结构体
 	config.InitConfig()
@@ -37,7 +44,7 @@ func main() {
 
 	// 操作日志中间件处理日志时没有将日志发送到rabbitmq或者kafka中, 而是发送到了channel中
 	// 这里开启3个goroutine处理channel将日志记录到数据库
-	for i := 0; i < 3; i++ {
+	for range 3 {
 		go service.ServiceGroupApp.SystemServiceGroup.OperationLogService.SaveOperationLogChannel(middleware.OperationLogChan)
 	}
 

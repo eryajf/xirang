@@ -1,7 +1,6 @@
 package middleware
 
 import (
-	"embed"
 	"io/fs"
 	"net/http"
 	"os"
@@ -80,7 +79,7 @@ func (e embedFileSystem) Exists(prefix string, path string) bool {
 	return err == nil
 }
 
-func EmbedFolder(fsEmbed embed.FS, targetPath string) ServeFileSystem {
+func EmbedFolder(fsEmbed fs.FS, targetPath string) ServeFileSystem {
 	fsys, err := fs.Sub(fsEmbed, targetPath)
 	if err != nil {
 		panic(err)
