@@ -24,7 +24,7 @@ The simplified version is based on the shelf extracted from [vue-pure-admin](htt
 
 ## Preview
 
-[Click me to view the preview station](https://pure-admin-thin.netlify.app/#/login)
+[Click me to view the preview station](https://xirang.netlify.app/#/login)
 
 ## Maintainer
 

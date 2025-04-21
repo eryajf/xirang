@@ -10,7 +10,7 @@
 
 ## 版本选择
 
-当前是国际化版本，如果您需要非国际化版本 [请点击](https://github.com/pure-admin/pure-admin-thin)
+当前是国际化版本，如果您需要非国际化版本 [请点击](https://github.com/pure-admin/xirang)
 
 ## 配套视频
 
@@ -28,7 +28,7 @@
 
 ## 预览
 
-[查看预览](https://pure-admin-thin.netlify.app/#/login)
+[查看预览](https://xirang.netlify.app/#/login)
 
 ## 维护者
 

@@ -1,5 +1,5 @@
 {
-  "name": "pure-admin-thin",
+  "name": "xirang",
   "version": "5.7.0",
   "private": true,
   "type": "module",
@@ -22,7 +22,7 @@
     "preinstall": "npx only-allow pnpm"
   },
   "keywords": [
-    "pure-admin-thin",
+    "xirang",
     "vue-pure-admin",
     "element-plus",
     "tailwindcss",
@@ -33,10 +33,10 @@
     "vite",
     "esm"
   ],
-  "homepage": "https://github.com/pure-admin/pure-admin-thin/tree/i18n",
+  "homepage": "https://github.com/pure-admin/xirang/tree/i18n",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/pure-admin/pure-admin-thin.git"
+    "url": "git+https://github.com/pure-admin/xirang.git"
   },
   "bugs": {
     "url": "https://github.com/pure-admin/vue-pure-admin/issues"
