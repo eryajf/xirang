@@ -29,7 +29,7 @@ func checkMobile(fl validator.FieldLevel) bool {
 	return rgx.MatchString(fl.Field().String())
 }
 
-func Run(c *gin.Context, req interface{}, fn func() (interface{}, interface{})) {
+func Run(c *gin.Context, req any, fn func() (any, any)) {
 	var err error
 	// bind struct
 	err = c.Bind(req)

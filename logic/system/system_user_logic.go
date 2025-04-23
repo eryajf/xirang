@@ -17,7 +17,7 @@ import (
 type UserLogic struct{}
 
 // Add 添加数据
-func (l UserLogic) Add(c *gin.Context, req interface{}) (data interface{}, rspError interface{}) {
+func (l UserLogic) Add(c *gin.Context, req any) (data any, rspError any) {
 	r, ok := req.(*systemReq.UserAddReq)
 	if !ok {
 		return nil, tools.ReqAssertErr
@@ -66,7 +66,7 @@ func (l UserLogic) Add(c *gin.Context, req interface{}) (data interface{}, rspEr
 }
 
 // List 数据列表
-func (l UserLogic) List(c *gin.Context, req interface{}) (data interface{}, rspError interface{}) {
+func (l UserLogic) List(c *gin.Context, req any) (data any, rspError any) {
 	r, ok := req.(*systemReq.UserListReq)
 	if !ok {
 		return nil, tools.ReqAssertErr
@@ -121,7 +121,7 @@ func (l UserLogic) List(c *gin.Context, req interface{}) (data interface{}, rspE
 }
 
 // Update 更新数据
-func (l UserLogic) Update(c *gin.Context, req interface{}) (data interface{}, rspError interface{}) {
+func (l UserLogic) Update(c *gin.Context, req any) (data any, rspError any) {
 	r, ok := req.(*systemReq.UserUpdateReq)
 	if !ok {
 		return nil, tools.ReqAssertErr
@@ -180,7 +180,7 @@ func (l UserLogic) Update(c *gin.Context, req interface{}) (data interface{}, rs
 }
 
 // Delete 删除数据
-func (l UserLogic) Delete(c *gin.Context, req interface{}) (data interface{}, rspError interface{}) {
+func (l UserLogic) Delete(c *gin.Context, req any) (data any, rspError any) {
 	r, ok := req.(*systemReq.UserDeleteReq)
 	if !ok {
 		return nil, tools.ReqAssertErr
@@ -212,7 +212,7 @@ func (l UserLogic) Delete(c *gin.Context, req interface{}) (data interface{}, rs
 }
 
 // ChangePwd 修改密码
-func (l UserLogic) ChangePwd(c *gin.Context, req interface{}) (data interface{}, rspError interface{}) {
+func (l UserLogic) ChangePwd(c *gin.Context, req any) (data any, rspError any) {
 	r, ok := req.(*systemReq.UserChangePwdReq)
 	if !ok {
 		return nil, tools.ReqAssertErr
@@ -249,7 +249,7 @@ func (l UserLogic) ChangePwd(c *gin.Context, req interface{}) (data interface{},
 }
 
 // ChangeUserStatus 修改用户状态
-func (l UserLogic) ChangeUserStatus(c *gin.Context, req interface{}) (data interface{}, rspError interface{}) {
+func (l UserLogic) ChangeUserStatus(c *gin.Context, req any) (data any, rspError any) {
 	r, ok := req.(*systemReq.UserChangeUserStatusReq)
 	if !ok {
 		return nil, tools.ReqAssertErr
@@ -292,7 +292,7 @@ func (l UserLogic) ChangeUserStatus(c *gin.Context, req interface{}) (data inter
 }
 
 // GetUserRoleIds 获取用户所属角色ID列表
-func (l UserLogic) GetUserRoleIds(c *gin.Context, req interface{}) (data interface{}, rspError interface{}) {
+func (l UserLogic) GetUserRoleIds(c *gin.Context, req any) (data any, rspError any) {
 	r, ok := req.(*systemReq.GetUserRoleIdsReq)
 	if !ok {
 		return nil, tools.ReqAssertErr
@@ -320,7 +320,7 @@ func (l UserLogic) GetUserRoleIds(c *gin.Context, req interface{}) (data interfa
 }
 
 // GetUserInfo 获取用户信息
-func (l UserLogic) GetUserInfo(c *gin.Context, req interface{}) (data interface{}, rspError interface{}) {
+func (l UserLogic) GetUserInfo(c *gin.Context, req any) (data any, rspError any) {
 	r, ok := req.(*systemReq.UserGetUserInfoReq)
 	if !ok {
 		return nil, tools.ReqAssertErr

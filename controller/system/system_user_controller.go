@@ -12,7 +12,7 @@ type UserController struct{}
 // Add 添加记录
 func (m *UserController) Add(c *gin.Context) {
 	req := new(systemReq.UserAddReq)
-	tools.Run(c, req, func() (interface{}, interface{}) {
+	tools.Run(c, req, func() (any, any) {
 		return UserLogic.Add(c, req)
 	})
 }
@@ -20,7 +20,7 @@ func (m *UserController) Add(c *gin.Context) {
 // Update 更新记录
 func (m *UserController) Update(c *gin.Context) {
 	req := new(systemReq.UserUpdateReq)
-	tools.Run(c, req, func() (interface{}, interface{}) {
+	tools.Run(c, req, func() (any, any) {
 		return UserLogic.Update(c, req)
 	})
 }
@@ -28,7 +28,7 @@ func (m *UserController) Update(c *gin.Context) {
 // List 记录列表
 func (m *UserController) List(c *gin.Context) {
 	req := new(systemReq.UserListReq)
-	tools.Run(c, req, func() (interface{}, interface{}) {
+	tools.Run(c, req, func() (any, any) {
 		return UserLogic.List(c, req)
 	})
 }
@@ -36,7 +36,7 @@ func (m *UserController) List(c *gin.Context) {
 // Delete 删除记录
 func (m UserController) Delete(c *gin.Context) {
 	req := new(systemReq.UserDeleteReq)
-	tools.Run(c, req, func() (interface{}, interface{}) {
+	tools.Run(c, req, func() (any, any) {
 		return UserLogic.Delete(c, req)
 	})
 }
@@ -44,7 +44,7 @@ func (m UserController) Delete(c *gin.Context) {
 // ChangePwd 更新密码
 func (m UserController) ChangePwd(c *gin.Context) {
 	req := new(systemReq.UserChangePwdReq)
-	tools.Run(c, req, func() (interface{}, interface{}) {
+	tools.Run(c, req, func() (any, any) {
 		return UserLogic.ChangePwd(c, req)
 	})
 }
@@ -52,7 +52,7 @@ func (m UserController) ChangePwd(c *gin.Context) {
 // ChangeUserStatus 更改用户状态
 func (m UserController) ChangeUserStatus(c *gin.Context) {
 	req := new(systemReq.UserChangeUserStatusReq)
-	tools.Run(c, req, func() (interface{}, interface{}) {
+	tools.Run(c, req, func() (any, any) {
 		return UserLogic.ChangeUserStatus(c, req)
 	})
 }
@@ -60,7 +60,7 @@ func (m UserController) ChangeUserStatus(c *gin.Context) {
 // GetUserRoleIds 获取用户所属角色的ID列表
 func (m UserController) GetUserRoleIds(c *gin.Context) {
 	req := new(systemReq.GetUserRoleIdsReq)
-	tools.Run(c, req, func() (interface{}, interface{}) {
+	tools.Run(c, req, func() (any, any) {
 		return UserLogic.GetUserRoleIds(c, req)
 	})
 }
@@ -68,7 +68,7 @@ func (m UserController) GetUserRoleIds(c *gin.Context) {
 // GetUserInfo 获取当前登录用户信息
 func (uc UserController) GetUserInfo(c *gin.Context) {
 	req := new(systemReq.UserGetUserInfoReq)
-	tools.Run(c, req, func() (interface{}, interface{}) {
+	tools.Run(c, req, func() (any, any) {
 		return UserLogic.GetUserInfo(c, req)
 	})
 }

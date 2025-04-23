@@ -16,7 +16,7 @@ import (
 type MenuLogic struct{}
 
 // Add 添加数据
-func (l MenuLogic) Add(c *gin.Context, req interface{}) (data interface{}, rspError interface{}) {
+func (l MenuLogic) Add(c *gin.Context, req any) (data any, rspError any) {
 	r, ok := req.(*systemReq.MenuAddReq)
 	if !ok {
 		return nil, tools.ReqAssertErr
@@ -73,7 +73,7 @@ func (l MenuLogic) Add(c *gin.Context, req interface{}) (data interface{}, rspEr
 }
 
 // List 数据列表
-func (l MenuLogic) List(c *gin.Context, req interface{}) (data interface{}, rspError interface{}) {
+func (l MenuLogic) List(c *gin.Context, req any) (data any, rspError any) {
 	_, ok := req.(*systemReq.MenuListReq)
 	if !ok {
 		return nil, tools.ReqAssertErr
@@ -101,7 +101,7 @@ func (l MenuLogic) List(c *gin.Context, req interface{}) (data interface{}, rspE
 }
 
 // Update 更新数据
-func (l MenuLogic) Update(c *gin.Context, req interface{}) (data interface{}, rspError interface{}) {
+func (l MenuLogic) Update(c *gin.Context, req any) (data any, rspError any) {
 	r, ok := req.(*systemReq.MenuUpdateReq)
 	if !ok {
 		return nil, tools.ReqAssertErr
@@ -166,7 +166,7 @@ func (l MenuLogic) Update(c *gin.Context, req interface{}) (data interface{}, rs
 }
 
 // Delete 删除数据
-func (l MenuLogic) Delete(c *gin.Context, req interface{}) (data interface{}, rspError interface{}) {
+func (l MenuLogic) Delete(c *gin.Context, req any) (data any, rspError any) {
 	r, ok := req.(*systemReq.MenuDeleteReq)
 	if !ok {
 		return nil, tools.ReqAssertErr
@@ -186,7 +186,7 @@ func (l MenuLogic) Delete(c *gin.Context, req interface{}) (data interface{}, rs
 }
 
 // GetTree 数据树
-func (l MenuLogic) GetTree(c *gin.Context, req interface{}) (data interface{}, rspError interface{}) {
+func (l MenuLogic) GetTree(c *gin.Context, req any) (data any, rspError any) {
 	_, ok := req.(*systemReq.MenuGetTreeReq)
 	if !ok {
 		return nil, tools.ReqAssertErr
@@ -204,7 +204,7 @@ func (l MenuLogic) GetTree(c *gin.Context, req interface{}) (data interface{}, r
 }
 
 // GetAccessTree 获取用户菜单树
-func (l MenuLogic) GetAccessTree(c *gin.Context, req interface{}) (data interface{}, rspError interface{}) {
+func (l MenuLogic) GetAccessTree(c *gin.Context, req any) (data any, rspError any) {
 	r, ok := req.(*systemReq.MenuGetAccessTreeReq)
 	if !ok {
 		return nil, tools.ReqAssertErr

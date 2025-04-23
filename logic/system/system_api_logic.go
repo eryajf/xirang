@@ -15,7 +15,7 @@ import (
 type ApiLogic struct{}
 
 // Add 添加数据
-func (l ApiLogic) Add(c *gin.Context, req interface{}) (data interface{}, rspError interface{}) {
+func (l ApiLogic) Add(c *gin.Context, req any) (data any, rspError any) {
 	r, ok := req.(*systemReq.ApiAddReq)
 	if !ok {
 		return nil, tools.ReqAssertErr
@@ -46,7 +46,7 @@ func (l ApiLogic) Add(c *gin.Context, req interface{}) (data interface{}, rspErr
 }
 
 // List 数据列表
-func (l ApiLogic) List(c *gin.Context, req interface{}) (data interface{}, rspError interface{}) {
+func (l ApiLogic) List(c *gin.Context, req any) (data any, rspError any) {
 	r, ok := req.(*systemReq.ApiListReq)
 	if !ok {
 		return nil, tools.ReqAssertErr
@@ -75,7 +75,7 @@ func (l ApiLogic) List(c *gin.Context, req interface{}) (data interface{}, rspEr
 }
 
 // GetTree 数据树
-func (l ApiLogic) GetTree(c *gin.Context, req interface{}) (data interface{}, rspError interface{}) {
+func (l ApiLogic) GetTree(c *gin.Context, req any) (data any, rspError any) {
 	r, ok := req.(*systemReq.ApiGetTreeReq)
 	if !ok {
 		return nil, tools.ReqAssertErr
@@ -116,7 +116,7 @@ func (l ApiLogic) GetTree(c *gin.Context, req interface{}) (data interface{}, rs
 }
 
 // Update 更新数据
-func (l ApiLogic) Update(c *gin.Context, req interface{}) (data interface{}, rspError interface{}) {
+func (l ApiLogic) Update(c *gin.Context, req any) (data any, rspError any) {
 	r, ok := req.(*systemReq.ApiUpdateReq)
 	if !ok {
 		return nil, tools.ReqAssertErr
@@ -156,7 +156,7 @@ func (l ApiLogic) Update(c *gin.Context, req interface{}) (data interface{}, rsp
 }
 
 // Delete 删除数据
-func (l ApiLogic) Delete(c *gin.Context, req interface{}) (data interface{}, rspError interface{}) {
+func (l ApiLogic) Delete(c *gin.Context, req any) (data any, rspError any) {
 	r, ok := req.(*systemReq.ApiDeleteReq)
 	if !ok {
 		return nil, tools.ReqAssertErr

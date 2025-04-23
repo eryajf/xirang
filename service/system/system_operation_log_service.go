@@ -103,12 +103,12 @@ func (s OperationLogService) ListCount(req *systemReq.OperationLogListReq) (coun
 }
 
 // 获取单个用户
-func (s OperationLogService) Find(filter map[string]interface{}, data *system.OperationLog) error {
+func (s OperationLogService) Find(filter map[string]any, data *system.OperationLog) error {
 	return common.DB.Where(filter).First(&data).Error
 }
 
 // Exist 判断资源是否存在
-func (s OperationLogService) Exist(filter map[string]interface{}) bool {
+func (s OperationLogService) Exist(filter map[string]any) bool {
 	var dataObj system.OperationLog
 	err := common.DB.Debug().Order("created_at DESC").Where(filter).First(&dataObj).Error
 	return !errors.Is(err, gorm.ErrRecordNotFound)

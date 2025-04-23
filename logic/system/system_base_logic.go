@@ -10,7 +10,7 @@ import (
 type BaseLogic struct{}
 
 // Dashboard 仪表盘
-func (l BaseLogic) Dashboard(c *gin.Context, req interface{}) (data interface{}, rspError interface{}) {
+func (l BaseLogic) Dashboard(c *gin.Context, req any) (data any, rspError any) {
 	// _, ok := req.(*systemReq.BaseDashboardReq)
 	// if !ok {
 	// 	return nil, tools.ReqAssertErr
@@ -93,7 +93,7 @@ func (l BaseLogic) Dashboard(c *gin.Context, req interface{}) (data interface{},
 }
 
 // GetPasswd
-func (l BaseLogic) GetPasswd(c *gin.Context, req interface{}) (data interface{}, rspError interface{}) {
+func (l BaseLogic) GetPasswd(c *gin.Context, req any) (data any, rspError any) {
 	r, ok := req.(*systemReq.GetPasswdReq)
 	if !ok {
 		return nil, tools.ReqAssertErr

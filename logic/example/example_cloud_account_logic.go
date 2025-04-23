@@ -14,7 +14,7 @@ import (
 type CloudAccountLogic struct{}
 
 // Add 添加数据
-func (l CloudAccountLogic) Add(c *gin.Context, req interface{}) (data interface{}, rspError interface{}) {
+func (l CloudAccountLogic) Add(c *gin.Context, req any) (data any, rspError any) {
 	r, ok := req.(*exampleReq.CloudAccountAddReq)
 	if !ok {
 		return nil, tools.ReqAssertErr
@@ -39,7 +39,7 @@ func (l CloudAccountLogic) Add(c *gin.Context, req interface{}) (data interface{
 }
 
 // List 数据列表
-func (l CloudAccountLogic) List(c *gin.Context, req interface{}) (data interface{}, rspError interface{}) {
+func (l CloudAccountLogic) List(c *gin.Context, req any) (data any, rspError any) {
 	r, ok := req.(*exampleReq.CloudAccountListReq)
 	if !ok {
 		return nil, tools.ReqAssertErr
@@ -69,7 +69,7 @@ func (l CloudAccountLogic) List(c *gin.Context, req interface{}) (data interface
 }
 
 // Update 更新数据
-func (l CloudAccountLogic) Update(c *gin.Context, req interface{}) (data interface{}, rspError interface{}) {
+func (l CloudAccountLogic) Update(c *gin.Context, req any) (data any, rspError any) {
 	r, ok := req.(*exampleReq.CloudAccountUpdateReq)
 	if !ok {
 		return nil, tools.ReqAssertErr
@@ -103,7 +103,7 @@ func (l CloudAccountLogic) Update(c *gin.Context, req interface{}) (data interfa
 }
 
 // Delete 删除数据
-func (l CloudAccountLogic) Delete(c *gin.Context, req interface{}) (data interface{}, rspError interface{}) {
+func (l CloudAccountLogic) Delete(c *gin.Context, req any) (data any, rspError any) {
 	r, ok := req.(*exampleReq.CloudAccountDeleteReq)
 	if !ok {
 		return nil, tools.ReqAssertErr

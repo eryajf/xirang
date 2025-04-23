@@ -17,7 +17,7 @@ import (
 type RoleLogic struct{}
 
 // Add 添加数据
-func (l RoleLogic) Add(c *gin.Context, req interface{}) (data interface{}, rspError interface{}) {
+func (l RoleLogic) Add(c *gin.Context, req any) (data any, rspError any) {
 	r, ok := req.(*systemReq.RoleAddReq)
 	if !ok {
 		return nil, tools.ReqAssertErr
@@ -61,7 +61,7 @@ func (l RoleLogic) Add(c *gin.Context, req interface{}) (data interface{}, rspEr
 }
 
 // List 数据列表
-func (l RoleLogic) List(c *gin.Context, req interface{}) (data interface{}, rspError interface{}) {
+func (l RoleLogic) List(c *gin.Context, req any) (data any, rspError any) {
 	r, ok := req.(*systemReq.RoleListReq)
 	if !ok {
 		return nil, tools.ReqAssertErr
@@ -91,7 +91,7 @@ func (l RoleLogic) List(c *gin.Context, req interface{}) (data interface{}, rspE
 }
 
 // Update 更新数据
-func (l RoleLogic) Update(c *gin.Context, req interface{}) (data interface{}, rspError interface{}) {
+func (l RoleLogic) Update(c *gin.Context, req any) (data any, rspError any) {
 	r, ok := req.(*systemReq.RoleUpdateReq)
 	if !ok {
 		return nil, tools.ReqAssertErr
@@ -200,7 +200,7 @@ func (l RoleLogic) Update(c *gin.Context, req interface{}) (data interface{}, rs
 }
 
 // Delete 删除数据
-func (l RoleLogic) Delete(c *gin.Context, req interface{}) (data interface{}, rspError interface{}) {
+func (l RoleLogic) Delete(c *gin.Context, req any) (data any, rspError any) {
 	r, ok := req.(*systemReq.RoleDeleteReq)
 	if !ok {
 		return nil, tools.ReqAssertErr
@@ -238,7 +238,7 @@ func (l RoleLogic) Delete(c *gin.Context, req interface{}) (data interface{}, rs
 }
 
 // GetMenuList 获取角色菜单列表
-func (l RoleLogic) GetMenuList(c *gin.Context, req interface{}) (data interface{}, rspError interface{}) {
+func (l RoleLogic) GetMenuList(c *gin.Context, req any) (data any, rspError any) {
 	r, ok := req.(*systemReq.RoleGetMenuListReq)
 	if !ok {
 		return nil, tools.ReqAssertErr
@@ -253,7 +253,7 @@ func (l RoleLogic) GetMenuList(c *gin.Context, req interface{}) (data interface{
 }
 
 // GetApiList 获取角色接口列表
-func (l RoleLogic) GetApiList(c *gin.Context, req interface{}) (data interface{}, rspError interface{}) {
+func (l RoleLogic) GetApiList(c *gin.Context, req any) (data any, rspError any) {
 	r, ok := req.(*systemReq.RoleGetApiListReq)
 	if !ok {
 		return nil, tools.ReqAssertErr
@@ -289,7 +289,7 @@ func (l RoleLogic) GetApiList(c *gin.Context, req interface{}) (data interface{}
 }
 
 // UpdateMenus 更新角色菜单
-func (l RoleLogic) UpdateMenus(c *gin.Context, req interface{}) (data interface{}, rspError interface{}) {
+func (l RoleLogic) UpdateMenus(c *gin.Context, req any) (data any, rspError any) {
 	r, ok := req.(*systemReq.RoleUpdateMenusReq)
 	if !ok {
 		return nil, tools.ReqAssertErr
@@ -372,7 +372,7 @@ func (l RoleLogic) UpdateMenus(c *gin.Context, req interface{}) (data interface{
 }
 
 // UpdateApis 更新角色接口
-func (l RoleLogic) UpdateApis(c *gin.Context, req interface{}) (data interface{}, rspError interface{}) {
+func (l RoleLogic) UpdateApis(c *gin.Context, req any) (data any, rspError any) {
 	r, ok := req.(*systemReq.RoleUpdateApisReq)
 	if !ok {
 		return nil, tools.ReqAssertErr

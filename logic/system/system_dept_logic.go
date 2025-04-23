@@ -14,7 +14,7 @@ import (
 type DeptLogic struct{}
 
 // Add 添加数据
-func (l DeptLogic) Add(c *gin.Context, req interface{}) (data interface{}, rspError interface{}) {
+func (l DeptLogic) Add(c *gin.Context, req any) (data any, rspError any) {
 	r, ok := req.(*systemReq.DeptAddReq)
 	if !ok {
 		return nil, tools.ReqAssertErr
@@ -45,7 +45,7 @@ func (l DeptLogic) Add(c *gin.Context, req interface{}) (data interface{}, rspEr
 }
 
 // List 数据列表
-func (l DeptLogic) List(c *gin.Context, req interface{}) (data interface{}, rspError interface{}) {
+func (l DeptLogic) List(c *gin.Context, req any) (data any, rspError any) {
 	r, ok := req.(*systemReq.DeptListReq)
 	if !ok {
 		return nil, tools.ReqAssertErr
@@ -69,7 +69,7 @@ func (l DeptLogic) List(c *gin.Context, req interface{}) (data interface{}, rspE
 }
 
 // GetTree 数据树
-func (l DeptLogic) GetTree(c *gin.Context, req interface{}) (data interface{}, rspError interface{}) {
+func (l DeptLogic) GetTree(c *gin.Context, req any) (data any, rspError any) {
 	r, ok := req.(*systemReq.DeptListReq)
 	if !ok {
 		return nil, tools.ReqAssertErr
@@ -89,7 +89,7 @@ func (l DeptLogic) GetTree(c *gin.Context, req interface{}) (data interface{}, r
 }
 
 // Update 更新数据
-func (l DeptLogic) Update(c *gin.Context, req interface{}) (data interface{}, rspError interface{}) {
+func (l DeptLogic) Update(c *gin.Context, req any) (data any, rspError any) {
 	r, ok := req.(*systemReq.DeptUpdateReq)
 	if !ok {
 		return nil, tools.ReqAssertErr
@@ -127,7 +127,7 @@ func (l DeptLogic) Update(c *gin.Context, req interface{}) (data interface{}, rs
 }
 
 // Delete 删除数据
-func (l DeptLogic) Delete(c *gin.Context, req interface{}) (data interface{}, rspError interface{}) {
+func (l DeptLogic) Delete(c *gin.Context, req any) (data any, rspError any) {
 	r, ok := req.(*systemReq.DeptDeleteReq)
 	if !ok {
 		return nil, tools.ReqAssertErr
@@ -153,7 +153,7 @@ func (l DeptLogic) Delete(c *gin.Context, req interface{}) (data interface{}, rs
 }
 
 // AddUser 添加用户到部门
-func (l DeptLogic) AddUser(c *gin.Context, req interface{}) (data interface{}, rspError interface{}) {
+func (l DeptLogic) AddUser(c *gin.Context, req any) (data any, rspError any) {
 	r, ok := req.(*systemReq.DeptAddUserReq)
 	if !ok {
 		return nil, tools.ReqAssertErr
@@ -195,7 +195,7 @@ func (l DeptLogic) updataUser(newUser *system.User) error {
 }
 
 // RemoveUser 移除用户
-func (l DeptLogic) RemoveUser(c *gin.Context, req interface{}) (data interface{}, rspError interface{}) {
+func (l DeptLogic) RemoveUser(c *gin.Context, req any) (data any, rspError any) {
 	r, ok := req.(*systemReq.DeptRemoveUserReq)
 	if !ok {
 		return nil, tools.ReqAssertErr
@@ -261,11 +261,11 @@ func (l DeptLogic) RemoveUser(c *gin.Context, req interface{}) (data interface{}
 }
 
 // UserInDept 在部门内的用户
-func (l DeptLogic) UserInDept(c *gin.Context, req interface{}) (data interface{}, rspError interface{}) {
+func (l DeptLogic) UserInDept(c *gin.Context, req any) (data any, rspError any) {
 	return nil, nil
 }
 
 // UserNoInDept 不在部门内的用户
-func (l DeptLogic) UserNoInDept(c *gin.Context, req interface{}) (data interface{}, rspError interface{}) {
+func (l DeptLogic) UserNoInDept(c *gin.Context, req any) (data any, rspError any) {
 	return nil, nil
 }

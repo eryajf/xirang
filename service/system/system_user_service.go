@@ -112,7 +112,7 @@ func (s UserService) Count() (int64, error) {
 }
 
 // Exist 判断资源是否存在
-func (s UserService) Exist(filter map[string]interface{}) bool {
+func (s UserService) Exist(filter map[string]any) bool {
 	var dataObj system.User
 	err := common.DB.Where(filter).First(&dataObj).Error
 	return !errors.Is(err, gorm.ErrRecordNotFound)
@@ -124,7 +124,7 @@ func (s UserService) FindTheSameUserName(username string, data *system.User) err
 }
 
 // Find 获取单个资源
-func (s UserService) Find(filter map[string]interface{}, data *system.User) error {
+func (s UserService) Find(filter map[string]any, data *system.User) error {
 	return common.DB.Where(filter).Preload("Roles").First(&data).Error
 }
 

@@ -12,7 +12,7 @@ type OperationLogController struct{}
 // List 记录列表
 func (m *OperationLogController) List(c *gin.Context) {
 	req := new(systemReq.OperationLogListReq)
-	tools.Run(c, req, func() (interface{}, interface{}) {
+	tools.Run(c, req, func() (any, any) {
 		return OperationLogLogic.List(c, req)
 	})
 }
@@ -20,7 +20,7 @@ func (m *OperationLogController) List(c *gin.Context) {
 // Delete 删除记录
 func (m *OperationLogController) Delete(c *gin.Context) {
 	req := new(systemReq.OperationLogDeleteReq)
-	tools.Run(c, req, func() (interface{}, interface{}) {
+	tools.Run(c, req, func() (any, any) {
 		return OperationLogLogic.Delete(c, req)
 	})
 }

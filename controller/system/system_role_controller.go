@@ -12,7 +12,7 @@ type RoleController struct{}
 // List 记录列表
 func (m *RoleController) List(c *gin.Context) {
 	req := new(systemReq.RoleListReq)
-	tools.Run(c, req, func() (interface{}, interface{}) {
+	tools.Run(c, req, func() (any, any) {
 		return RoleLogic.List(c, req)
 	})
 }
@@ -20,7 +20,7 @@ func (m *RoleController) List(c *gin.Context) {
 // Add 新建
 func (m *RoleController) Add(c *gin.Context) {
 	req := new(systemReq.RoleAddReq)
-	tools.Run(c, req, func() (interface{}, interface{}) {
+	tools.Run(c, req, func() (any, any) {
 		return RoleLogic.Add(c, req)
 	})
 }
@@ -28,7 +28,7 @@ func (m *RoleController) Add(c *gin.Context) {
 // Update 更新记录
 func (m *RoleController) Update(c *gin.Context) {
 	req := new(systemReq.RoleUpdateReq)
-	tools.Run(c, req, func() (interface{}, interface{}) {
+	tools.Run(c, req, func() (any, any) {
 		return RoleLogic.Update(c, req)
 	})
 }
@@ -36,7 +36,7 @@ func (m *RoleController) Update(c *gin.Context) {
 // Delete 删除记录
 func (m *RoleController) Delete(c *gin.Context) {
 	req := new(systemReq.RoleDeleteReq)
-	tools.Run(c, req, func() (interface{}, interface{}) {
+	tools.Run(c, req, func() (any, any) {
 		return RoleLogic.Delete(c, req)
 	})
 }
@@ -44,7 +44,7 @@ func (m *RoleController) Delete(c *gin.Context) {
 // GetMenuList 获取菜单列表
 func (m *RoleController) GetMenuList(c *gin.Context) {
 	req := new(systemReq.RoleGetMenuListReq)
-	tools.Run(c, req, func() (interface{}, interface{}) {
+	tools.Run(c, req, func() (any, any) {
 		return RoleLogic.GetMenuList(c, req)
 	})
 }
@@ -52,7 +52,7 @@ func (m *RoleController) GetMenuList(c *gin.Context) {
 // GetApiList 获取接口列表
 func (m *RoleController) GetApiList(c *gin.Context) {
 	req := new(systemReq.RoleGetApiListReq)
-	tools.Run(c, req, func() (interface{}, interface{}) {
+	tools.Run(c, req, func() (any, any) {
 		return RoleLogic.GetApiList(c, req)
 	})
 }
@@ -60,7 +60,7 @@ func (m *RoleController) GetApiList(c *gin.Context) {
 // UpdateMenus 更新菜单
 func (m *RoleController) UpdateMenus(c *gin.Context) {
 	req := new(systemReq.RoleUpdateMenusReq)
-	tools.Run(c, req, func() (interface{}, interface{}) {
+	tools.Run(c, req, func() (any, any) {
 		return RoleLogic.UpdateMenus(c, req)
 	})
 }
@@ -68,7 +68,7 @@ func (m *RoleController) UpdateMenus(c *gin.Context) {
 // UpdateApis 更新接口
 func (m *RoleController) UpdateApis(c *gin.Context) {
 	req := new(systemReq.RoleUpdateApisReq)
-	tools.Run(c, req, func() (interface{}, interface{}) {
+	tools.Run(c, req, func() (any, any) {
 		return RoleLogic.UpdateApis(c, req)
 	})
 }

@@ -11,3 +11,4 @@ $:
         - name: 默认安装依赖
           script: |
             go mod tidy -v
+            cd ui && pnpm install && pnpm build

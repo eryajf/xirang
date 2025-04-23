@@ -12,7 +12,7 @@ type DeptController struct{}
 // List 记录列表
 func (m *DeptController) List(c *gin.Context) {
 	req := new(systemReq.DeptListReq)
-	tools.Run(c, req, func() (interface{}, interface{}) {
+	tools.Run(c, req, func() (any, any) {
 		return DeptLogic.List(c, req)
 	})
 }
@@ -20,7 +20,7 @@ func (m *DeptController) List(c *gin.Context) {
 // UserInDept 在分组内的用户
 func (m *DeptController) UserInDept(c *gin.Context) {
 	req := new(systemReq.DeptInDeptReq)
-	tools.Run(c, req, func() (interface{}, interface{}) {
+	tools.Run(c, req, func() (any, any) {
 		return DeptLogic.UserInDept(c, req)
 	})
 }
@@ -28,7 +28,7 @@ func (m *DeptController) UserInDept(c *gin.Context) {
 // UserNoInDept 不在分组的用户
 func (m *DeptController) UserNoInDept(c *gin.Context) {
 	req := new(systemReq.UserNoInDeptReq)
-	tools.Run(c, req, func() (interface{}, interface{}) {
+	tools.Run(c, req, func() (any, any) {
 		return DeptLogic.UserNoInDept(c, req)
 	})
 }
@@ -36,7 +36,7 @@ func (m *DeptController) UserNoInDept(c *gin.Context) {
 // GetTree 接口树
 func (m *DeptController) GetTree(c *gin.Context) {
 	req := new(systemReq.DeptListReq)
-	tools.Run(c, req, func() (interface{}, interface{}) {
+	tools.Run(c, req, func() (any, any) {
 		return DeptLogic.GetTree(c, req)
 	})
 }
@@ -44,7 +44,7 @@ func (m *DeptController) GetTree(c *gin.Context) {
 // Add 新建记录
 func (m *DeptController) Add(c *gin.Context) {
 	req := new(systemReq.DeptAddReq)
-	tools.Run(c, req, func() (interface{}, interface{}) {
+	tools.Run(c, req, func() (any, any) {
 		return DeptLogic.Add(c, req)
 	})
 }
@@ -52,7 +52,7 @@ func (m *DeptController) Add(c *gin.Context) {
 // Update 更新记录
 func (m *DeptController) Update(c *gin.Context) {
 	req := new(systemReq.DeptUpdateReq)
-	tools.Run(c, req, func() (interface{}, interface{}) {
+	tools.Run(c, req, func() (any, any) {
 		return DeptLogic.Update(c, req)
 	})
 }
@@ -60,7 +60,7 @@ func (m *DeptController) Update(c *gin.Context) {
 // Delete 删除记录
 func (m *DeptController) Delete(c *gin.Context) {
 	req := new(systemReq.DeptDeleteReq)
-	tools.Run(c, req, func() (interface{}, interface{}) {
+	tools.Run(c, req, func() (any, any) {
 		return DeptLogic.Delete(c, req)
 	})
 }
@@ -68,7 +68,7 @@ func (m *DeptController) Delete(c *gin.Context) {
 // AddUser 添加用户
 func (m *DeptController) AddUser(c *gin.Context) {
 	req := new(systemReq.DeptAddUserReq)
-	tools.Run(c, req, func() (interface{}, interface{}) {
+	tools.Run(c, req, func() (any, any) {
 		return DeptLogic.AddUser(c, req)
 	})
 }
@@ -76,7 +76,7 @@ func (m *DeptController) AddUser(c *gin.Context) {
 // RemoveUser 移除用户
 func (m *DeptController) RemoveUser(c *gin.Context) {
 	req := new(systemReq.DeptRemoveUserReq)
-	tools.Run(c, req, func() (interface{}, interface{}) {
+	tools.Run(c, req, func() (any, any) {
 		return DeptLogic.RemoveUser(c, req)
 	})
 }

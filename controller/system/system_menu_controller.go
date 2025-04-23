@@ -12,7 +12,7 @@ type MenuController struct{}
 // GetTree 菜单树
 func (m *MenuController) GetTree(c *gin.Context) {
 	req := new(systemReq.MenuGetTreeReq)
-	tools.Run(c, req, func() (interface{}, interface{}) {
+	tools.Run(c, req, func() (any, any) {
 		return MenuLogic.GetTree(c, req)
 	})
 }
@@ -20,7 +20,7 @@ func (m *MenuController) GetTree(c *gin.Context) {
 // List 记录列表
 func (m *MenuController) List(c *gin.Context) {
 	req := new(systemReq.MenuListReq)
-	tools.Run(c, req, func() (interface{}, interface{}) {
+	tools.Run(c, req, func() (any, any) {
 		return MenuLogic.List(c, req)
 	})
 }
@@ -28,7 +28,7 @@ func (m *MenuController) List(c *gin.Context) {
 // GetUserMenuTreeByUserId 获取用户菜单树
 func (m *MenuController) GetAccessTree(c *gin.Context) {
 	req := new(systemReq.MenuGetAccessTreeReq)
-	tools.Run(c, req, func() (interface{}, interface{}) {
+	tools.Run(c, req, func() (any, any) {
 		return MenuLogic.GetAccessTree(c, req)
 	})
 }
@@ -36,7 +36,7 @@ func (m *MenuController) GetAccessTree(c *gin.Context) {
 // Add 新建
 func (m *MenuController) Add(c *gin.Context) {
 	req := new(systemReq.MenuAddReq)
-	tools.Run(c, req, func() (interface{}, interface{}) {
+	tools.Run(c, req, func() (any, any) {
 		return MenuLogic.Add(c, req)
 	})
 }
@@ -44,7 +44,7 @@ func (m *MenuController) Add(c *gin.Context) {
 // Update 更新记录
 func (m *MenuController) Update(c *gin.Context) {
 	req := new(systemReq.MenuUpdateReq)
-	tools.Run(c, req, func() (interface{}, interface{}) {
+	tools.Run(c, req, func() (any, any) {
 		return MenuLogic.Update(c, req)
 	})
 }
@@ -52,7 +52,7 @@ func (m *MenuController) Update(c *gin.Context) {
 // Delete 删除记录
 func (m *MenuController) Delete(c *gin.Context) {
 	req := new(systemReq.MenuDeleteReq)
-	tools.Run(c, req, func() (interface{}, interface{}) {
+	tools.Run(c, req, func() (any, any) {
 		return MenuLogic.Delete(c, req)
 	})
 }

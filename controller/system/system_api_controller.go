@@ -12,7 +12,7 @@ type ApiController struct{}
 // List 记录列表
 func (m *ApiController) List(c *gin.Context) {
 	req := new(systemReq.ApiListReq)
-	tools.Run(c, req, func() (interface{}, interface{}) {
+	tools.Run(c, req, func() (any, any) {
 		return ApiLogic.List(c, req)
 	})
 }
@@ -20,7 +20,7 @@ func (m *ApiController) List(c *gin.Context) {
 // GetTree 接口树
 func (m *ApiController) GetTree(c *gin.Context) {
 	req := new(systemReq.ApiGetTreeReq)
-	tools.Run(c, req, func() (interface{}, interface{}) {
+	tools.Run(c, req, func() (any, any) {
 		return ApiLogic.GetTree(c, req)
 	})
 }
@@ -28,7 +28,7 @@ func (m *ApiController) GetTree(c *gin.Context) {
 // Add 新建记录
 func (m *ApiController) Add(c *gin.Context) {
 	req := new(systemReq.ApiAddReq)
-	tools.Run(c, req, func() (interface{}, interface{}) {
+	tools.Run(c, req, func() (any, any) {
 		return ApiLogic.Add(c, req)
 	})
 }
@@ -36,7 +36,7 @@ func (m *ApiController) Add(c *gin.Context) {
 // Update 更新记录
 func (m *ApiController) Update(c *gin.Context) {
 	req := new(systemReq.ApiUpdateReq)
-	tools.Run(c, req, func() (interface{}, interface{}) {
+	tools.Run(c, req, func() (any, any) {
 		return ApiLogic.Update(c, req)
 	})
 }
@@ -44,7 +44,7 @@ func (m *ApiController) Update(c *gin.Context) {
 // Delete 删除记录
 func (m *ApiController) Delete(c *gin.Context) {
 	req := new(systemReq.ApiDeleteReq)
-	tools.Run(c, req, func() (interface{}, interface{}) {
+	tools.Run(c, req, func() (any, any) {
 		return ApiLogic.Delete(c, req)
 	})
 }

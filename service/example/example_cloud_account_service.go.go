@@ -85,12 +85,12 @@ func (s CloudAccountService) Update(dataObj *example.CloudAccount) error {
 }
 
 // Find 获取单个资源
-func (s CloudAccountService) Find(filter map[string]interface{}, data *example.CloudAccount) error {
+func (s CloudAccountService) Find(filter map[string]any, data *example.CloudAccount) error {
 	return common.DB.Where(filter).First(&data).Error
 }
 
 // Exist 判断资源是否存在
-func (s CloudAccountService) Exist(filter map[string]interface{}) bool {
+func (s CloudAccountService) Exist(filter map[string]any) bool {
 	var dataObj example.CloudAccount
 	err := common.DB.Debug().Order("created_at DESC").Where(filter).First(&dataObj).Error
 	return !errors.Is(err, gorm.ErrRecordNotFound)
