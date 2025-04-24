@@ -347,7 +347,7 @@ func InitData() {
 			PostalAddress: "中国河南省南阳市",
 			Position:      "系统管理员",
 			Introduction:  "最强后台的管理员",
-			DeptID:        0,
+			DeptID:        1,
 			Status:        1,
 			BaseOperator:  global.BaseOperator{Creator: "系统"},
 			Roles:         roles[:1],

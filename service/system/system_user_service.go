@@ -45,9 +45,9 @@ func (s UserService) List(req *systemReq.UserListReq) ([]*system.User, error) {
 	if mobile != "" {
 		db = db.Where("mobile LIKE ?", fmt.Sprintf("%%%s%%", mobile))
 	}
-	departmentId := req.DepartmentId
-	if len(departmentId) > 0 {
-		db = db.Where("department_id = ?", departmentId)
+	departmentId := req.DeptId
+	if departmentId != 0 {
+		db = db.Where("dept_id = ?", departmentId)
 	}
 	givenName := strings.TrimSpace(req.GivenName)
 	if givenName != "" {
@@ -59,7 +59,7 @@ func (s UserService) List(req *systemReq.UserListReq) ([]*system.User, error) {
 	}
 
 	pageReq := tools.NewPageOption(req.PageNum, req.PageSize)
-	err := db.Offset(pageReq.PageNum).Limit(pageReq.PageSize).Preload("Roles").Find(&list).Error
+	err := db.Debug().Offset(pageReq.PageNum).Limit(pageReq.PageSize).Preload("Roles").Find(&list).Error
 	return list, err
 }
 
@@ -80,9 +80,9 @@ func (s UserService) ListCount(req *systemReq.UserListReq) (int64, error) {
 	if mobile != "" {
 		db = db.Where("mobile LIKE ?", fmt.Sprintf("%%%s%%", mobile))
 	}
-	departmentId := req.DepartmentId
-	if len(departmentId) > 0 {
-		db = db.Where("department_id = ?", departmentId)
+	departmentId := req.DeptId
+	if departmentId != 0 {
+		db = db.Where("dept_id = ?", departmentId)
 	}
 	givenName := strings.TrimSpace(req.GivenName)
 	if givenName != "" {

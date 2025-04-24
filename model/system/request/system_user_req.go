@@ -79,14 +79,14 @@ type UserGetUserInfoReq struct {
 
 // UserListReq 获取用户列表结构体
 type UserListReq struct {
-	Username     string `json:"username" form:"username"`
-	Mobile       string `json:"mobile" form:"mobile" `
-	Nickname     string `json:"nickname" form:"nickname"`
-	GivenName    string `json:"givenName" form:"givenName"`
-	DepartmentId []uint `json:"departmentId" form:"departmentId"`
-	Status       uint   `json:"status" form:"status" `
-	PageNum      int    `json:"pageNum" form:"pageNum"`
-	PageSize     int    `json:"pageSize" form:"pageSize"`
+	Username  string `json:"username" form:"username"`
+	Mobile    string `json:"mobile" form:"mobile" `
+	Nickname  string `json:"nickname" form:"nickname"`
+	GivenName string `json:"givenName" form:"givenName"`
+	DeptId    uint   `json:"deptId" form:"deptId"`
+	Status    uint   `json:"status" form:"status" `
+	PageNum   int    `json:"pageNum" form:"pageNum"`
+	PageSize  int    `json:"pageSize" form:"pageSize"`
 }
 
 // GetUserRoleIdsReq 获取用户所属角色的ID列表

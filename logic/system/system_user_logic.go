@@ -86,10 +86,11 @@ func (l UserLogic) List(c *gin.Context, req any) (data any, rspError any) {
 	if err != nil {
 		return nil, tools.NewMySqlError(fmt.Errorf("获取用户总数失败：" + err.Error()))
 	}
-
+	fmt.Println(len(rets))
 	var rests []systemRsp.UserList
 	for _, u := range rets {
 		deptTmp := new(system.Dept)
+		fmt.Println(u.Username, u.DeptID)
 		err := deptService.Find(tools.H{"id": u.DeptID}, deptTmp)
 		if err != nil {
 			return nil, tools.NewMySqlError(fmt.Errorf("在MySQL查询部门失败：" + err.Error()))
