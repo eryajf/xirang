@@ -10,5 +10,6 @@ $:
       stages:
         - name: 默认安装依赖
           script: |
+            ulimit -n 65535
             go mod tidy -v
             cd ui && pnpm install && pnpm build
