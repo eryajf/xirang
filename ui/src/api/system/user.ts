@@ -50,11 +50,11 @@ export const getUserList = (data?: object) => {
 };
 
 /** 获取用户绑定的角色ID列表 */
-export const getUserRoleIds = (data?: object) => {
+export const getUserRoleIds = (params?: object) => {
   return http.request<ApiResult>(
     "get",
     baseUrlApi("/system/user/getUserRoleIds"),
-    { data }
+    { params }
   );
 };
 

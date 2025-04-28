@@ -503,7 +503,7 @@ export function useUser(tableRef: Ref, treeRef: Ref) {
   /** 分配角色 */
   async function handleRole(row) {
     // 选中的角色列表
-    const ids = (await getUserRoleIds({ userId: row.id })).data ?? [];
+    const ids = (await getUserRoleIds({ id: row.id })).data ?? [];
     addDialog({
       title: `分配 ${row.username} 用户的角色`,
       props: {
