@@ -27,6 +27,8 @@ const newFormInline = ref(props.formInline);
           <el-input v-model="newFormInline.nickname" disabled />
         </el-form-item>
       </re-col>
+    </el-row>
+    <el-row :gutter="30">
       <re-col>
         <el-form-item label="角色列表" prop="ids">
           <el-select
@@ -35,6 +37,7 @@ const newFormInline = ref(props.formInline);
             class="w-full"
             clearable
             multiple
+            style="width: 200px"
           >
             <el-option
               v-for="(item, index) in newFormInline.roleOptions"

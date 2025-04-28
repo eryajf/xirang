@@ -43,18 +43,18 @@ export type GetUserList = {
 };
 
 /** 获取系统管理-用户管理列表 */
-export const getUserList = (data?: object) => {
+export const getUserList = (params?: object) => {
   return http.request<GetUserList>("get", baseUrlApi("/system/user/list"), {
-    params: data
+    params
   });
 };
 
 /** 获取用户绑定的角色ID列表 */
-export const getUserRoleIds = (data?: object) => {
+export const getUserRoleIds = (params?: object) => {
   return http.request<ApiResult>(
     "get",
     baseUrlApi("/system/user/getUserRoleIds"),
-    { data }
+    { params }
   );
 };
 
