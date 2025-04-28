@@ -102,12 +102,13 @@ defineExpose({ getRef });
         </el-form-item>
       </re-col>
       <re-col :value="12" :xs="24" :sm="24">
-        <el-form-item label="用户性别">
+        <el-form-item label="用户性别" >
           <el-select
             v-model="newFormInline.sex"
             placeholder="请选择用户性别"
             class="w-full"
             clearable
+            style="width: 200px"
           >
             <el-option
               v-for="(item, index) in sexOptions"
