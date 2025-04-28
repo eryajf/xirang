@@ -12,9 +12,9 @@ const props = withDefaults(defineProps<FormProps>(), {
     nickname: "",
     username: "",
     password: "",
-    phone: "",
+    mobile: "",
     email: "",
-    sex: "",
+    gender: 1,
     status: 1,
     remark: ""
   })

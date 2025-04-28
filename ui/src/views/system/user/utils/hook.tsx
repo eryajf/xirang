@@ -327,7 +327,7 @@ export function useUser(tableRef: Ref, treeRef: Ref) {
           password: row?.password ?? "",
           mobile: row?.mobile ?? "",
           email: row?.email ?? "",
-          sex: row?.sex ?? "",
+          gender: row?.gender ?? 1,
           status: row?.status ?? 1,
           remark: row?.remark ?? ""
         }
