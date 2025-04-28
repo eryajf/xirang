@@ -8,10 +8,10 @@ import { usePublicHooks } from "../hooks";
 const props = withDefaults(defineProps<FormProps>(), {
   formInline: () => ({
     higherDeptOptions: [],
-    parentId: 0,
+    deptID: 0,
     name: "",
     principal: "",
-    phone: "",
+    mobile: "",
     email: "",
     sort: 0,
     status: 1,

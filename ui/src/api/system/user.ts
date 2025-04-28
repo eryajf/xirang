@@ -43,9 +43,9 @@ export type GetUserList = {
 };
 
 /** 获取系统管理-用户管理列表 */
-export const getUserList = (data?: object) => {
+export const getUserList = (params?: object) => {
   return http.request<GetUserList>("get", baseUrlApi("/system/user/list"), {
-    params: data
+    params
   });
 };
 

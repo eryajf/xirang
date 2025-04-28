@@ -8,7 +8,7 @@ const props = withDefaults(defineProps<FormProps>(), {
   formInline: () => ({
     title: "新增",
     higherDeptOptions: [],
-    parentId: 0,
+    deptID: 0,
     nickname: "",
     username: "",
     password: "",
@@ -22,11 +22,11 @@ const props = withDefaults(defineProps<FormProps>(), {
 
 const sexOptions = [
   {
-    value: 0,
+    value: 1,
     label: "男"
   },
   {
-    value: 1,
+    value: 2,
     label: "女"
   }
 ];
@@ -83,9 +83,9 @@ defineExpose({ getRef });
         </el-form-item>
       </re-col>
       <re-col :value="12" :xs="24" :sm="24">
-        <el-form-item label="手机号" prop="phone">
+        <el-form-item label="手机号" prop="mobile">
           <el-input
-            v-model="newFormInline.phone"
+            v-model="newFormInline.mobile"
             clearable
             placeholder="请输入手机号"
           />
@@ -104,7 +104,7 @@ defineExpose({ getRef });
       <re-col :value="12" :xs="24" :sm="24">
         <el-form-item label="用户性别" >
           <el-select
-            v-model="newFormInline.sex"
+            v-model="newFormInline.gender"
             placeholder="请选择用户性别"
             class="w-full"
             clearable
@@ -123,7 +123,7 @@ defineExpose({ getRef });
       <re-col :value="12" :xs="24" :sm="24">
         <el-form-item label="归属部门">
           <el-cascader
-            v-model="newFormInline.parentId"
+            v-model="newFormInline.deptID"
             class="w-full"
             :options="newFormInline.higherDeptOptions"
             :props="{
