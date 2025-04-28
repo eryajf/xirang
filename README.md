@@ -1,3 +1,7 @@
+- 项目任务分配跟进：[xirang-todo](https://cnb.cool/eryajf/xirang-todo)
+
+---
+
 <div align="center">
 
 <h1 align="center">XiRang</h1>
@@ -35,77 +39,3 @@
 只需要根据情况修改配置`config.yml`，然后配置里边的数据库配置信息，即可开始开发。
 
 数据库支持 MySQL 与 sqlite3(无 CGO 依赖)，如果你的系统仅为运维内部一个小系统，则推荐你使用 sqlite3。数据表会自动映射并创建。
-
-## 👨‍💻 项目地址
-
-| 分类 |                 GitHub                  |                    Gitee                     |
-| :--: | :-------------------------------------: | :------------------------------------------: |
-| 后端 |  https://github.com/eryajf/xirang.git   |  https://gitee.com/eryajf-world/xirang.git   |
-| 前端 | https://github.com/eryajf/xirang-ui.git | https://gitee.com/eryajf-world/xirang-ui.git |
-
-## 📖 目录结构
-
-```
-xirang
-├── config----------------配置文件读取
-├── controller------------控制层
-├── logic-----------------逻辑层
-├── middleware------------中间件
-├── model-----------------对象定义
-├── public----------------一些公共组件与工具
-├── routers---------------路由
-├── service---------------服务层
-├── test------------------一些测试
-├── config.yml------------配置文件
-└── main.go---------------程序入口
-```
-
-## 👀 功能概览
-
-|  ![登录页](https://cdn.jsdelivr.net/gh/eryajf/tu/img/image_20220830_234917.png)  | ![首页](https://cdn.jsdelivr.net/gh/eryajf/tu/img/image_20220830_233946.png)     |
-| :------------------------------------------------------------------------------: | -------------------------------------------------------------------------------- |
-| ![用户管理](https://cdn.jsdelivr.net/gh/eryajf/tu/img/image_20220830_234015.png) | ![分组管理](https://cdn.jsdelivr.net/gh/eryajf/tu/img/image_20220830_234043.png) |
-| ![角色管理](https://cdn.jsdelivr.net/gh/eryajf/tu/img/image_20220830_234122.png) | ![菜单管理](https://cdn.jsdelivr.net/gh/eryajf/tu/img/image_20220830_234153.png) |
-| ![接口管理](https://cdn.jsdelivr.net/gh/eryajf/tu/img/image_20220830_234218.png) | ![操作日志](https://cdn.jsdelivr.net/gh/eryajf/tu/img/image_20220830_234245.png) |
-
-## 🚀 快速开始
-
-xirang 项目的基础依赖项只有 MySQL，本地准备好这个服务之后，就可以启动项目，进行调试。
-
-`注意：xirang还支持sqlite3(无CGO依赖)，默认配置文件即指向sqlite3，你可以不准备任何依赖，直接运行项目。`
-
-### 拉取代码
-
-```sh
-# 后端代码
-$ git clone https://github.com/eryajf/xirang.git
-
-# 前端代码
-$ git clone https://github.com/eryajf/xirang-ui.git
-```
-
-### 更改配置
-
-```sh
-# 修改后端配置
-$ cd xirang
-# 文件路径 config.yml, 根据自己本地的情况，调整数据库等配置信息。
-$ vim config.yml
-```
-
-### 启动服务
-
-```sh
-# 启动后端
-$ cd xirang
-$ go mod tidy
-$ make run
-
-# 启动前端
-$ cd xirang-ui
-$ git config --global url."https://".insteadOf git://
-$ npm install --registry=http://registry.npmmirror.com
-$ yarn dev
-```
-
-本地访问：http://localhost:8090，用户名/密码：admin/123456
