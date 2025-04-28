@@ -52,6 +52,7 @@ func (l UserLogic) Add(c *gin.Context, req any) (data any, rspError any) {
 		Introduction:  r.Introduction,
 		Status:        r.Status,
 		DeptID:        r.DeptID,
+		Gender:        r.Gender,
 		Roles:         roles,
 		BaseOperator: global.BaseOperator{
 			Creator: ctxUser.Username,
