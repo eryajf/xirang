@@ -4,6 +4,7 @@ import tree from "./tree.vue";
 import { useUser } from "./utils/hook";
 import { PureTableBar } from "@/components/RePureTableBar";
 import { useRenderIcon } from "@/components/ReIcon/src/hooks";
+import { Plus } from '@element-plus/icons-vue'
 
 import Upload from "@iconify-icons/ri/upload-line";
 import Role from "@iconify-icons/ri/admin-line";
@@ -72,6 +73,22 @@ const {
           <el-input
             v-model="form.username"
             placeholder="请输入用户名称"
+            clearable
+            class="!w-[180px]"
+          />
+        </el-form-item>
+        <el-form-item label="姓名：" prop="givenName">
+          <el-input
+            v-model="form.givenName"
+            placeholder="请输入姓名"
+            clearable
+            class="!w-[180px]"
+          />
+        </el-form-item>
+        <el-form-item label="工号：" prop="jobNumber">
+          <el-input
+            v-model="form.jobNumber"
+            placeholder="请输入工号"
             clearable
             class="!w-[180px]"
           />

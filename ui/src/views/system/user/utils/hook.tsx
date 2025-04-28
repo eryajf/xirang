@@ -51,6 +51,8 @@ export function useUser(tableRef: Ref, treeRef: Ref) {
     username: "",
     phone: "",
     status: "",
+    givenName: "",
+    jobNumber: "",
     pageNum: 1,
     pageSize: 10
   });
@@ -84,23 +86,33 @@ export function useUser(tableRef: Ref, treeRef: Ref) {
       prop: "id",
       width: 90
     },
-    // {
-    //   label: "用户头像",
-    //   prop: "avatar",
-    //   cellRenderer: ({ row }) => (
-    //     <el-image
-    //       fit="cover"
-    //       preview-teleported={true}
-    //       src={row.avatar || userAvatar}
-    //       preview-src-list={Array.of(row.avatar || userAvatar)}
-    //       class="w-[24px] h-[24px] rounded-full align-middle"
-    //     />
-    //   ),
-    //   width: 90
-    // },
+    {
+      label: "用户头像",
+      prop: "avatar",
+      cellRenderer: ({ row }) => (
+        <el-image
+          fit="cover"
+          preview-teleported={true}
+          src={row.avatar || "/default-avatar.png"}
+          preview-src-list={Array.of(row.avatar || "/default-avatar.png")}
+          class="w-[40px] h-[40px] rounded-full align-middle"
+        />
+      ),
+      width: 90
+    },
     {
       label: "用户名称",
       prop: "username",
+      minWidth: 130
+    },
+    {
+      label: "姓名",
+      prop: "givenName",
+      minWidth: 130
+    },
+    {
+      label: "工号",
+      prop: "jobNumber",
       minWidth: 130
     },
     {
@@ -319,6 +331,7 @@ export function useUser(tableRef: Ref, treeRef: Ref) {
       title: `${title}用户`,
       props: {
         formInline: {
+          id: row?.id ?? 0,
           title,
           higherDeptOptions: formatHigherDeptOptions(higherDeptOptions.value),
           deptID: row?.dept.id ?? 0,
@@ -329,7 +342,7 @@ export function useUser(tableRef: Ref, treeRef: Ref) {
           email: row?.email ?? "",
           gender: row?.gender ?? 1,
           status: row?.status ?? 1,
-          remark: row?.remark ?? ""
+          remark: row?.remark ?? "",
         }
       },
       width: "46%",
