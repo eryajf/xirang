@@ -16,8 +16,6 @@ interface FormItemProps {
     name?: string;
   };
   remark: string;
-  /** 用户头像 */
-  avatar: string;
   /** 用户姓名 */
   givenName: string;
   /** 通讯地址 */

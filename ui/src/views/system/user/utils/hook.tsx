@@ -87,20 +87,6 @@ export function useUser(tableRef: Ref, treeRef: Ref) {
       width: 90
     },
     {
-      label: "用户头像",
-      prop: "avatar",
-      cellRenderer: ({ row }) => (
-        <el-image
-          fit="cover"
-          preview-teleported={true}
-          src={row.avatar || "/default-avatar.png"}
-          preview-src-list={Array.of(row.avatar || "/default-avatar.png")}
-          class="w-[40px] h-[40px] rounded-full align-middle"
-        />
-      ),
-      width: 90
-    },
-    {
       label: "用户名称",
       prop: "username",
       minWidth: 130

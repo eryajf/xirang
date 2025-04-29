@@ -8,7 +8,6 @@ export type SysUser = {
   username: string;
   password: string;
   nickname: string;
-  avatar: string;
   gender: number;
   givenName: string;
   email: string;

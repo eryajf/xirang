@@ -19,7 +19,6 @@ const props = withDefaults(defineProps<FormProps>(), {
     gender: 1,
     status: 1,
     remark: "",
-    avatar: "",
     givenName: "",
     postalAddress: "",
     jobNumber: ""
@@ -45,22 +44,6 @@ function getRef() {
 }
 
 defineExpose({ getRef });
-
-// 头像上传前的验证
-const beforeAvatarUpload = (file: File) => {
-  const isJPG = file.type === 'image/jpeg' || file.type === 'image/png'
-  const isLt2M = file.size / 1024 / 1024 < 2
-
-  if (!isJPG) {
-    ElMessage.error('头像只能是 JPG 或 PNG 格式!')
-    return false
-  }
-  if (!isLt2M) {
-    ElMessage.error('头像大小不能超过 2MB!')
-    return false
-  }
-  return true
-}
 </script>
 
 <template>
@@ -142,22 +125,6 @@ const beforeAvatarUpload = (file: File) => {
             placeholder="请输入手机号"
             style="width: 100%"
           />
-        </el-form-item>
-      </re-col>
-
-      <re-col :span="24">
-        <el-form-item label="头像">
-          <el-upload
-            class="avatar-uploader"
-            action="/api/upload"
-            :show-file-list="false"
-            :on-success="(res) => newFormInline.avatar = res.url"
-            :before-upload="beforeAvatarUpload"
-          >
-            <img v-if="newFormInline.avatar" :src="newFormInline.avatar" class="avatar" />
-            <el-icon v-else class="avatar-uploader-icon"><Plus /></el-icon>
-          </el-upload>
-          <div class="upload-tip">仅支持jpg、png格式 不能超过2MB</div>
         </el-form-item>
       </re-col>
 
@@ -408,5 +375,35 @@ const beforeAvatarUpload = (file: File) => {
 
 .user-form :deep(.el-cascader-node.in-checked-path .el-radio__input) {
   visibility: visible;
+}
+
+/* 用户状态开关样式 */
+.status-switch {
+  --el-switch-on-color: #13ce66;
+  --el-switch-off-color: #ff4949;
+}
+
+.status-switch :deep(.el-switch__core) {
+  border-radius: 20px;
+  height: 24px;
+  width: 50px;
+}
+
+.status-switch :deep(.el-switch__action) {
+  height: 20px;
+  width: 20px;
+}
+
+.status-switch :deep(.el-switch__text) {
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.status-switch :deep(.el-switch__text.is-active) {
+  color: #fff;
+}
+
+.status-switch :deep(.el-switch__text.is-inactive) {
+  color: #fff;
 }
 </style>
