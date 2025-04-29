@@ -174,6 +174,7 @@ defineExpose({ getRef });
             type="textarea"
             :rows="3"
             placeholder="请输入备注信息"
+            :style="{ width: '300px' }"
           />
         </el-form-item>
       </re-col>
