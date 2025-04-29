@@ -31,7 +31,7 @@ func (s UserService) Add(user *system.User) error {
 // List 获取数据列表
 func (s UserService) List(req *systemReq.UserListReq) ([]*system.User, error) {
 	var list []*system.User
-	db := common.DB.Model(&system.User{}).Order("id DESC")
+	db := common.DB.Model(&system.User{}).Order("id ASC")
 
 	username := strings.TrimSpace(req.Username)
 	if username != "" {
