@@ -22,7 +22,8 @@ import {
   getUserList,
   addUser,
   updateUser,
-  deleteUser
+  deleteUser,
+  changeUserStatus
 } from "@/api/system/user";
 import { getRoleList } from "@/api/system/role";
 import { getDeptList } from "@/api/system/dept";
@@ -141,7 +142,7 @@ export function useUser(tableRef: Ref, treeRef: Ref) {
           loading={switchLoadMap.value[scope.index]?.loading}
           v-model={scope.row.status}
           active-value={1}
-          inactive-value={0}
+          inactive-value={2}
           active-text="已启用"
           inactive-text="已停用"
           inline-prompt
@@ -204,7 +205,7 @@ export function useUser(tableRef: Ref, treeRef: Ref) {
         draggable: true
       }
     )
-      .then(() => {
+      .then(async () => {
         switchLoadMap.value[index] = Object.assign(
           {},
           switchLoadMap.value[index],
@@ -212,7 +213,30 @@ export function useUser(tableRef: Ref, treeRef: Ref) {
             loading: true
           }
         );
-        setTimeout(() => {
+        try {
+          const res = await changeUserStatus({
+            id: row.id,
+            status: row.status
+          });
+          if (res.code === 0) {
+            message("已成功修改用户状态", {
+              type: "success"
+            });
+            onSearch(); // 刷新表格数据
+          } else {
+            message(res.msg || "修改用户状态失败", {
+              type: "error"
+            });
+            // 如果失败，恢复状态
+            row.status === 0 ? (row.status = 1) : (row.status = 0);
+          }
+        } catch (error) {
+          message("修改用户状态失败", {
+            type: "error"
+          });
+          // 如果失败，恢复状态
+          row.status === 0 ? (row.status = 1) : (row.status = 0);
+        } finally {
           switchLoadMap.value[index] = Object.assign(
             {},
             switchLoadMap.value[index],
@@ -220,10 +244,7 @@ export function useUser(tableRef: Ref, treeRef: Ref) {
               loading: false
             }
           );
-          message("已成功修改用户状态", {
-            type: "success"
-          });
-        }, 300);
+        }
       })
       .catch(() => {
         row.status === 0 ? (row.status = 1) : (row.status = 0);
@@ -362,26 +383,6 @@ export function useUser(tableRef: Ref, treeRef: Ref) {
             checkResult(rst); // 判断返回值
           }
         });
-        // function chores() {
-        //   message(`您${title}了用户名称为${curData.username}的这条数据`, {
-        //     type: "success"
-        //   });
-        //   done(); // 关闭弹框
-        //   onSearch(); // 刷新表格数据
-        // }
-        // FormRef.validate(valid => {
-        //   if (valid) {
-        //     console.log("curData", curData);
-        //     // 表单规则校验通过
-        //     if (title === "新增") {
-        //       // 实际开发先调用新增接口，再进行下面操作
-        //       chores();
-        //     } else {
-        //       // 实际开发先调用修改接口，再进行下面操作
-        //       chores();
-        //     }
-        //   }
-        // });
       }
     });
   }
@@ -395,30 +396,6 @@ export function useUser(tableRef: Ref, treeRef: Ref) {
     message(successMsg, { type: "success" });
     onSearch(); // 刷新表格数据
   }
-
-  // const cropRef = ref();
-  /** 上传头像 */
-  // function handleUpload(row) {
-  //   addDialog({
-  //     title: "裁剪、上传头像",
-  //     width: "40%",
-  //     closeOnClickModal: false,
-  //     fullscreen: deviceDetection(),
-  //     contentRenderer: () =>
-  //       h(ReCropperPreview, {
-  //         ref: cropRef,
-  //         imgSrc: row.avatar || userAvatar,
-  //         onCropper: info => (avatarInfo.value = info)
-  //       }),
-  //     beforeSure: done => {
-  //       console.log("裁剪后的图片信息：", avatarInfo.value);
-  //       // 根据实际业务使用avatarInfo.value和row里的某些字段去调用上传头像接口即可
-  //       done(); // 关闭弹框
-  //       onSearch(); // 刷新表格数据
-  //     },
-  //     closeCallBack: () => cropRef.value.hidePopover()
-  //   });
-  // }
 
   watch(
     pwdForm,
@@ -561,7 +538,6 @@ export function useUser(tableRef: Ref, treeRef: Ref) {
     onTreeSelect,
     handleUpdate,
     handleDelete,
-    // handleUpload,
     handleReset,
     handleRole,
     handleSizeChange,

@@ -63,6 +63,12 @@ export const addUser = (data: Partial<SysUser>) =>
     data
   });
 
+/** 修改用户状态 */
+export const changeUserStatus = (data: Partial<SysUser>) =>
+  http.request<ApiResult>("post", baseUrlApi("/system/user/changeUserStatus"), {
+    data
+  });
+
 /** 更新部门 */
 export const updateUser = (data: Partial<SysUser>) =>
   http.request<ApiResult>("post", baseUrlApi("/system/user/update"), {
