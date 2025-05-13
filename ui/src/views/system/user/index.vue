@@ -75,6 +75,7 @@ const {
             placeholder="请输入用户名称"
             clearable
             class="!w-[180px]"
+            @input="onSearch"
           />
         </el-form-item>
         <el-form-item label="姓名：" prop="givenName">
@@ -83,6 +84,7 @@ const {
             placeholder="请输入姓名"
             clearable
             class="!w-[180px]"
+            @input="onSearch"
           />
         </el-form-item>
         <el-form-item label="工号：" prop="jobNumber">
@@ -91,6 +93,7 @@ const {
             placeholder="请输入工号"
             clearable
             class="!w-[180px]"
+            @input="onSearch"
           />
         </el-form-item>
         <el-form-item label="手机号码：" prop="phone">
@@ -99,6 +102,7 @@ const {
             placeholder="请输入手机号码"
             clearable
             class="!w-[180px]"
+            @input="onSearch"
           />
         </el-form-item>
         <el-form-item label="状态：" prop="status">
@@ -107,6 +111,7 @@ const {
             placeholder="请选择"
             clearable
             class="!w-[180px]"
+            @change="onSearch"
           >
             <el-option label="已开启" value="1" />
             <el-option label="已关闭" value="0" />

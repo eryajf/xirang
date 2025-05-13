@@ -42,8 +42,7 @@ const {
           placeholder="请输入部门名称"
           clearable
           class="!w-[180px]"
-          @keyup.enter="onSearch"
-          @blur="onSearch"
+          @input="onSearch"
         />
       </el-form-item>
       <el-form-item label="状态：" prop="status">
@@ -52,8 +51,7 @@ const {
           placeholder="请选择状态"
           clearable
           class="!w-[180px]"
-          @keyup.enter="onSearch"
-          @blur="onSearch"
+          @change="onSearch"
         >
           <el-option label="启用" :value="1" />
           <el-option label="停用" :value="0" />

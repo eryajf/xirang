@@ -43,8 +43,7 @@ const {
           placeholder="请输入菜单名称"
           clearable
           class="!w-[180px]"
-          @keyup.enter="onSearch"
-          @blur="onSearch"
+          @input="onSearch"
         />
       </el-form-item>
       <el-form-item>
