@@ -14,10 +14,9 @@ import (
 // hashPasswd 需要对比的密文
 // passwd 明文
 // func ComparePasswd(hashPasswd string, passwd string) error {
-// 	// if err := bcrypt.CompareHashAndPassword([]byte(hashPasswd), []byte(passwd)); err != nil {
-// 	// 	return err
-// 	// }
-
+// if err := bcrypt.CompareHashAndPassword([]byte(hashPasswd), []byte(passwd)); err != nil {
+// 	return err
+// }
 // 	return nil
 // }
 
