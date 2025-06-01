@@ -1,7 +1,7 @@
 package tools
 
 import (
-	"fmt"
+	"errors"
 	"regexp"
 
 	"github.com/gin-gonic/gin"
@@ -41,7 +41,7 @@ func Run(c *gin.Context, req any, fn func() (any, any)) {
 	err = validate.Struct(req)
 	if err != nil {
 		for _, err := range err.(validator.ValidationErrors) {
-			Err(c, NewValidatorError(fmt.Errorf(err.Translate(trans))), nil)
+			Err(c, NewValidatorError(errors.New(err.Translate(trans))), nil)
 			return
 		}
 	}

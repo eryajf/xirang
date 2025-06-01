@@ -80,7 +80,7 @@ func (l DeptLogic) GetTree(c *gin.Context, req any) (data any, rspError any) {
 	// var depts []*system.Dept
 	// depts, err := deptService.ListTree(r)
 	// if err != nil {
-	// 	return nil, tools.NewMySqlError(fmt.Errorf("获取资源列表失败: " + err.Error()))
+	// 	return nil, tools.NewMySqlError(fmt.Errorf("获取资源列表失败: %s", err.Error()))
 	// }
 
 	// tree := genDeptTree(0, depts)
@@ -189,7 +189,7 @@ func (l DeptLogic) AddUser(c *gin.Context, req any) (data any, rspError any) {
 func (l DeptLogic) updataUser(newUser *system.User) error {
 	err := userService.Update(newUser)
 	if err != nil {
-		return tools.NewMySqlError(fmt.Errorf("在MySQL更新用户失败：" + err.Error()))
+		return tools.NewMySqlError(fmt.Errorf("在MySQL更新用户失败：%s", err.Error()))
 	}
 	return nil
 }
@@ -253,7 +253,7 @@ func (l DeptLogic) RemoveUser(c *gin.Context, req any) (data any, rspError any) 
 	// 	newData.DepartmentId = strings.Join(newDeptIds, ",")
 	// 	err = l.updataUser(newData)
 	// 	if err != nil {
-	// 		return nil, tools.NewOperationError(fmt.Errorf("处理用户的部门数据失败:" + err.Error()))
+	// 		return nil, tools.NewOperationError(fmt.Errorf("处理用户的部门数据失败:%s", err.Error()))
 	// 	}
 	// }
 

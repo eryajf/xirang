@@ -30,7 +30,7 @@ type UserAddReq struct {
 	Avatar        string `json:"avatar"`
 	Introduction  string `json:"introduction"`
 	Status        uint   `json:"status" validate:"oneof=1 0"`
-	DeptID        uint   `json:"deptID" `
+	DeptID        uint   `json:"deptId" `
 	RoleIds       []uint `json:"roleIds"`
 }
 
@@ -53,7 +53,7 @@ type UserUpdateReq struct {
 	Status        uint   `json:"status" validate:"oneof=1 0"`
 	Source        string `json:"source" validate:"min=0,max=20"`
 	RoleIds       []uint `json:"roleIds" validate:"required"`
-	DeptID        uint   `json:"deptID" validate:"required"`
+	DeptID        uint   `json:"deptId" validate:"required"`
 }
 
 // UserDeleteReq 批量删除资源结构体
@@ -80,10 +80,11 @@ type UserGetUserInfoReq struct {
 // UserListReq 获取用户列表结构体
 type UserListReq struct {
 	Username  string `json:"username" form:"username"`
-	Mobile    string `json:"mobile" form:"mobile" `
+	Phone     string `json:"phone" form:"phone" `
 	Nickname  string `json:"nickname" form:"nickname"`
 	GivenName string `json:"givenName" form:"givenName"`
 	DeptId    uint   `json:"deptId" form:"deptId"`
+	JobNumber uint   `json:"jobNumber" form:"jobNumber"`
 	Status    uint   `json:"status" form:"status" `
 	PageNum   int    `json:"pageNum" form:"pageNum"`
 	PageSize  int    `json:"pageSize" form:"pageSize"`

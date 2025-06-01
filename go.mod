@@ -7,7 +7,6 @@ require (
 	github.com/brianvoe/gofakeit/v7 v7.0.3
 	github.com/casbin/casbin/v2 v2.22.0
 	github.com/casbin/gorm-adapter/v3 v3.1.0
-	github.com/fsnotify/fsnotify v1.5.4
 	github.com/gin-gonic/gin v1.10.0
 	github.com/glebarez/sqlite v1.7.0
 	github.com/go-playground/locales v0.14.1
@@ -30,6 +29,7 @@ require (
 	github.com/cloudwego/base64x v0.1.4 // indirect
 	github.com/cloudwego/iasm v0.2.0 // indirect
 	github.com/dustin/go-humanize v1.0.1 // indirect
+	github.com/fsnotify/fsnotify v1.5.4 // indirect
 	github.com/gabriel-vasile/mimetype v1.4.3 // indirect
 	github.com/glebarez/go-sqlite v1.20.3 // indirect
 	github.com/goccy/go-json v0.10.2 // indirect

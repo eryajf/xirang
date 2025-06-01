@@ -85,7 +85,7 @@ func (l ApiLogic) GetTree(c *gin.Context, req any) (data any, rspError any) {
 
 	apis, err := apiService.ListAll()
 	if err != nil {
-		return nil, tools.NewMySqlError(fmt.Errorf("获取资源列表失败: " + err.Error()))
+		return nil, tools.NewMySqlError(fmt.Errorf("获取资源列表失败: %s", err.Error()))
 	}
 
 	// 获取所有的分类

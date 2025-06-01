@@ -247,7 +247,7 @@ func (l RoleLogic) GetMenuList(c *gin.Context, req any) (data any, rspError any)
 
 	menus, err := roleService.GetRoleMenusById(r.RoleID)
 	if err != nil {
-		return nil, tools.NewMySqlError(fmt.Errorf("获取角色的权限菜单失败: " + err.Error()))
+		return nil, tools.NewMySqlError(fmt.Errorf("获取角色的权限菜单失败: %s", err.Error()))
 	}
 	return menus, nil
 }
@@ -263,14 +263,14 @@ func (l RoleLogic) GetApiList(c *gin.Context, req any) (data any, rspError any) 
 	role := new(system.Role)
 	err := roleService.Find(tools.H{"id": r.RoleID}, role)
 	if err != nil {
-		return nil, tools.NewMySqlError(fmt.Errorf("获取资源失败: " + err.Error()))
+		return nil, tools.NewMySqlError(fmt.Errorf("获取资源失败: %s", err.Error()))
 	}
 
 	policies := common.CasbinEnforcer.GetFilteredPolicy(0, role.Code)
 
 	apis, err := apiService.ListAll()
 	if err != nil {
-		return nil, tools.NewMySqlError(fmt.Errorf("获取资源列表失败: " + err.Error()))
+		return nil, tools.NewMySqlError(fmt.Errorf("获取资源列表失败: %s", err.Error()))
 	}
 	accessApis := make([]*system.Api, 0)
 
@@ -317,7 +317,7 @@ func (l RoleLogic) UpdateMenus(c *gin.Context, req any) (data any, rspError any)
 	// 获取当前用户所拥有的权限菜单
 	ctxUserMenus, err := menuService.GetUserMenusByUserId(ctxUser.ID)
 	if err != nil {
-		return nil, tools.NewMySqlError(fmt.Errorf("获取当前用户的可访问菜单列表失败: " + err.Error()))
+		return nil, tools.NewMySqlError(fmt.Errorf("获取当前用户的可访问菜单列表失败: %s", err.Error()))
 	}
 
 	// 获取当前用户所拥有的权限菜单ID
@@ -350,7 +350,7 @@ func (l RoleLogic) UpdateMenus(c *gin.Context, req any) (data any, rspError any)
 		// 根据menuIds查询查询菜单
 		menus, err := menuService.List()
 		if err != nil {
-			return nil, tools.NewValidatorError(fmt.Errorf("获取菜单列表失败: " + err.Error()))
+			return nil, tools.NewValidatorError(fmt.Errorf("获取菜单列表失败: %s", err.Error()))
 		}
 		for _, menuId := range r.MenuIds {
 			for _, menu := range menus {
@@ -365,7 +365,7 @@ func (l RoleLogic) UpdateMenus(c *gin.Context, req any) (data any, rspError any)
 
 	err = roleService.UpdateRoleMenus(roles[0])
 	if err != nil {
-		return nil, tools.NewMySqlError(fmt.Errorf("更新角色的权限菜单失败: " + err.Error()))
+		return nil, tools.NewMySqlError(fmt.Errorf("更新角色的权限菜单失败: %s", err.Error()))
 	}
 
 	return nil, nil

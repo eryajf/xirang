@@ -3,7 +3,7 @@ interface FormItemProps {
   /** 用于判断是`新增`还是`修改` */
   title: string;
   higherDeptOptions: Record<string, unknown>[];
-  deptID: number;
+  deptId: number;
   nickname: string;
   username: string;
   password: string;

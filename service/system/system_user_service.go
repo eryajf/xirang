@@ -41,13 +41,17 @@ func (s UserService) List(req *systemReq.UserListReq) ([]*system.User, error) {
 	if nickname != "" {
 		db = db.Where("nickname LIKE ?", fmt.Sprintf("%%%s%%", nickname))
 	}
-	mobile := strings.TrimSpace(req.Mobile)
+	mobile := strings.TrimSpace(req.Phone)
 	if mobile != "" {
 		db = db.Where("mobile LIKE ?", fmt.Sprintf("%%%s%%", mobile))
 	}
-	departmentId := req.DeptId
-	if departmentId != 0 {
-		db = db.Where("dept_id = ?", departmentId)
+	deptId := req.DeptId
+	if deptId != 0 {
+		db = db.Where("dept_id = ?", deptId)
+	}
+	jobNumber := req.JobNumber
+	if jobNumber != 0 {
+		db = db.Where("job_number LIKE ?", fmt.Sprintf("%%%d%%", jobNumber))
 	}
 	givenName := strings.TrimSpace(req.GivenName)
 	if givenName != "" {
@@ -76,7 +80,7 @@ func (s UserService) ListCount(req *systemReq.UserListReq) (int64, error) {
 	if nickname != "" {
 		db = db.Where("nickname LIKE ?", fmt.Sprintf("%%%s%%", nickname))
 	}
-	mobile := strings.TrimSpace(req.Mobile)
+	mobile := strings.TrimSpace(req.Phone)
 	if mobile != "" {
 		db = db.Where("mobile LIKE ?", fmt.Sprintf("%%%s%%", mobile))
 	}

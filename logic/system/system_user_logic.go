@@ -61,7 +61,7 @@ func (l UserLogic) Add(c *gin.Context, req any) (data any, rspError any) {
 
 	err = userService.Add(&user)
 	if err != nil {
-		return nil, tools.NewMySqlError(fmt.Errorf("向MySQL创建用户失败：" + err.Error()))
+		return nil, tools.NewMySqlError(fmt.Errorf("向MySQL创建用户失败：%s", err.Error()))
 	}
 	return nil, nil
 }
@@ -76,7 +76,7 @@ func (l UserLogic) List(c *gin.Context, req any) (data any, rspError any) {
 
 	users, err := userService.List(r)
 	if err != nil {
-		return nil, tools.NewMySqlError(fmt.Errorf("获取用户列表失败：" + err.Error()))
+		return nil, tools.NewMySqlError(fmt.Errorf("获取用户列表失败：%s", err.Error()))
 	}
 
 	rets := make([]system.User, 0)
@@ -85,7 +85,7 @@ func (l UserLogic) List(c *gin.Context, req any) (data any, rspError any) {
 	}
 	count, err := userService.ListCount(r)
 	if err != nil {
-		return nil, tools.NewMySqlError(fmt.Errorf("获取用户总数失败：" + err.Error()))
+		return nil, tools.NewMySqlError(fmt.Errorf("获取用户总数失败：%s", err.Error()))
 	}
 	fmt.Println(len(rets))
 	var rests []systemRsp.UserList
@@ -94,7 +94,7 @@ func (l UserLogic) List(c *gin.Context, req any) (data any, rspError any) {
 		fmt.Println(u.Username, u.DeptID)
 		err := deptService.Find(tools.H{"id": u.DeptID}, deptTmp)
 		if err != nil {
-			return nil, tools.NewMySqlError(fmt.Errorf("在MySQL查询部门失败：" + err.Error()))
+			return nil, tools.NewMySqlError(fmt.Errorf("在MySQL查询部门失败：%s", err.Error()))
 		}
 		rests = append(rests, systemRsp.UserList{
 			ID:            u.ID,
@@ -175,7 +175,7 @@ func (l UserLogic) Update(c *gin.Context, req any) (data any, rspError any) {
 
 	err = userService.Update(&user)
 	if err != nil {
-		return nil, tools.NewMySqlError(fmt.Errorf("在MySQL更新用户失败：" + err.Error()))
+		return nil, tools.NewMySqlError(fmt.Errorf("在MySQL更新用户失败：%s", err.Error()))
 	}
 
 	return nil, nil
@@ -207,7 +207,7 @@ func (l UserLogic) Delete(c *gin.Context, req any) (data any, rspError any) {
 
 	err = userService.Delete(r.UserIds)
 	if err != nil {
-		return nil, tools.NewMySqlError(fmt.Errorf("在MySQL删除用户失败: " + err.Error()))
+		return nil, tools.NewMySqlError(fmt.Errorf("在MySQL删除用户失败: %s", err.Error()))
 	}
 
 	return nil, nil
@@ -244,7 +244,7 @@ func (l UserLogic) ChangePwd(c *gin.Context, req any) (data any, rspError any) {
 	// 更新密码
 	err = userService.ChangePwd(user.Username, tools.NewGenPasswd(r.NewPassword))
 	if err != nil {
-		return nil, tools.NewMySqlError(fmt.Errorf("在MySQL更新密码失败: " + err.Error()))
+		return nil, tools.NewMySqlError(fmt.Errorf("在MySQL更新密码失败: %s", err.Error()))
 	}
 
 	return nil, nil
@@ -265,7 +265,7 @@ func (l UserLogic) ChangeUserStatus(c *gin.Context, req any) (data any, rspError
 	user := new(system.User)
 	err := userService.Find(filter, user)
 	if err != nil {
-		return nil, tools.NewMySqlError(fmt.Errorf("在MySQL查询用户失败: " + err.Error()))
+		return nil, tools.NewMySqlError(fmt.Errorf("在MySQL查询用户失败: %s", err.Error()))
 	}
 
 	if r.Status == 1 && r.Status == user.Status {
@@ -288,7 +288,7 @@ func (l UserLogic) ChangeUserStatus(c *gin.Context, req any) (data any, rspError
 
 	err = userService.ChangeStatus(int(r.ID), int(r.Status))
 	if err != nil {
-		return nil, tools.NewMySqlError(fmt.Errorf("在MySQL更新用户状态失败: " + err.Error()))
+		return nil, tools.NewMySqlError(fmt.Errorf("在MySQL更新用户状态失败: %s", err.Error()))
 	}
 	return nil, nil
 }
@@ -310,7 +310,7 @@ func (l UserLogic) GetUserRoleIds(c *gin.Context, req any) (data any, rspError a
 	user := new(system.User)
 	err := userService.Find(filter, user)
 	if err != nil {
-		return nil, tools.NewMySqlError(fmt.Errorf("在MySQL查询用户失败: " + err.Error()))
+		return nil, tools.NewMySqlError(fmt.Errorf("在MySQL查询用户失败: %s", err.Error()))
 	}
 
 	roleIds := make([]uint, 0)
@@ -333,7 +333,7 @@ func (l UserLogic) GetUserInfo(c *gin.Context, req any) (data any, rspError any)
 
 	user, err := userService.GetCurrentLoginUser(c)
 	if err != nil {
-		return nil, tools.NewMySqlError(fmt.Errorf("获取当前用户信息失败: " + err.Error()))
+		return nil, tools.NewMySqlError(fmt.Errorf("获取当前用户信息失败: %s", err.Error()))
 	}
 	return user, nil
 }
@@ -382,7 +382,7 @@ func CommonAddUser(user *system.User, depts []*system.Dept) error {
 	// 先将用户添加到MySQL
 	err := userService.Add(user)
 	if err != nil {
-		return tools.NewMySqlError(fmt.Errorf("向MySQL创建用户失败：" + err.Error()))
+		return tools.NewMySqlError(fmt.Errorf("向MySQL创建用户失败：%s", err.Error()))
 	}
 
 	// 处理用户归属的组
@@ -390,7 +390,7 @@ func CommonAddUser(user *system.User, depts []*system.Dept) error {
 	// 	// 先将用户和部门信息维护到MySQL
 	// 	err := deptService.AddUserToDept(dept, []system.User{*user})
 	// 	if err != nil {
-	// 		return tools.NewMySqlError(fmt.Errorf("向MySQL添加用户到分组关系失败：" + err.Error()))
+	// 		return tools.NewMySqlError(fmt.Errorf("向MySQL添加用户到分组关系失败：%s", err.Error()))
 	// 	}
 	// }
 	return nil
@@ -400,7 +400,7 @@ func CommonAddUser(user *system.User, depts []*system.Dept) error {
 func CommonUpdateUser(oldUser, newUser *system.User, deptId []uint) error {
 	err := userService.Update(newUser)
 	if err != nil {
-		return tools.NewMySqlError(fmt.Errorf("在MySQL更新用户失败：" + err.Error()))
+		return tools.NewMySqlError(fmt.Errorf("在MySQL更新用户失败：%s", err.Error()))
 	}
 
 	// //判断部门信息是否有变化有变化则更新相应的数据库
@@ -410,25 +410,25 @@ func CommonUpdateUser(oldUser, newUser *system.User, deptId []uint) error {
 	// // 先处理添加的部门
 	// adddepts, err := deptService.GetDeptByIds(addDeptIds)
 	// if err != nil {
-	// 	return tools.NewMySqlError(fmt.Errorf("根据部门ID获取部门信息失败" + err.Error()))
+	// 	return tools.NewMySqlError(fmt.Errorf("根据部门ID获取部门信息失败%s", err.Error()))
 	// }
 	// for _, dept := range adddepts {
 	// 	// 先将用户和部门信息维护到MySQL
 	// 	err := deptService.AddUserToDept(dept, []system.User{*newUser})
 	// 	if err != nil {
-	// 		return tools.NewMySqlError(fmt.Errorf("向MySQL添加用户到分组关系失败：" + err.Error()))
+	// 		return tools.NewMySqlError(fmt.Errorf("向MySQL添加用户到分组关系失败：%s", err.Error()))
 	// 	}
 	// }
 
 	// // 再处理删除的部门
 	// removedepts, err := deptService.GetDeptByIds(removeDeptIds)
 	// if err != nil {
-	// 	return tools.NewMySqlError(fmt.Errorf("根据部门ID获取部门信息失败" + err.Error()))
+	// 	return tools.NewMySqlError(fmt.Errorf("根据部门ID获取部门信息失败%s", err.Error()))
 	// }
 	// for _, dept := range removedepts {
 	// 	err := deptService.RemoveUserFromDept(dept, []system.User{*newUser})
 	// 	if err != nil {
-	// 		return tools.NewMySqlError(fmt.Errorf("在MySQL将用户从分组移除失败：" + err.Error()))
+	// 		return tools.NewMySqlError(fmt.Errorf("在MySQL将用户从分组移除失败：%s", err.Error()))
 	// 	}
 	// }
 	return nil

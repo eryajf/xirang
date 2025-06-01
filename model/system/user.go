@@ -18,7 +18,7 @@ type User struct {
 	Position      string `gorm:"type:varchar(128);comment:'职位'" json:"position"`                 //  职位
 	Introduction  string `gorm:"type:varchar(255);comment:'个人简介'" json:"introduction"`           // 个人简介
 	Status        uint   `gorm:"type:tinyint(1);default:1;comment:'状态:1在职, 0离职'" json:"status"`  // 状态
-	DeptID        uint   `gorm:"comment:'所属部门ID'" json:"deptID"`                                 // 所属部门
+	DeptID        uint   `gorm:"comment:'所属部门ID'" json:"deptId"`                                 // 所属部门
 	// Dept          *Dept   `json:"dept"`                                                              // 所属部门
 	Roles []*Role `gorm:"many2many:user_roles" json:"roles"` // 角色
 }

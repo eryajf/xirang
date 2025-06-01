@@ -195,7 +195,7 @@ func (l MenuLogic) GetTree(c *gin.Context, req any) (data any, rspError any) {
 
 	menus, err := menuService.List()
 	if err != nil {
-		return nil, tools.NewMySqlError(fmt.Errorf("获取资源列表失败: " + err.Error()))
+		return nil, tools.NewMySqlError(fmt.Errorf("获取资源列表失败: %s", err.Error()))
 	}
 
 	tree := genMenuTree(0, menus)
@@ -218,7 +218,7 @@ func (l MenuLogic) GetAccessTree(c *gin.Context, req any) (data any, rspError an
 	user := new(system.User)
 	err := userService.Find(filter, user)
 	if err != nil {
-		return nil, tools.NewMySqlError(fmt.Errorf("在MySQL查询用户失败: " + err.Error()))
+		return nil, tools.NewMySqlError(fmt.Errorf("在MySQL查询用户失败: %s", err.Error()))
 	}
 	var roleIds []uint
 	for _, role := range user.Roles {
@@ -226,7 +226,7 @@ func (l MenuLogic) GetAccessTree(c *gin.Context, req any) (data any, rspError an
 	}
 	menus, err := menuService.ListUserMenus(roleIds)
 	if err != nil {
-		return nil, tools.NewMySqlError(fmt.Errorf("获取资源列表失败: " + err.Error()))
+		return nil, tools.NewMySqlError(fmt.Errorf("获取资源列表失败: %s", err.Error()))
 	}
 
 	tree := genMenuTree(0, menus)

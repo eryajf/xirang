@@ -1,6 +1,8 @@
 package system
 
 import (
+	"fmt"
+
 	systemReq "github.com/eryajf/xirang/model/system/request"
 	"github.com/eryajf/xirang/public/tools"
 
@@ -28,6 +30,8 @@ func (m *UserController) Update(c *gin.Context) {
 // List 记录列表
 func (m *UserController) List(c *gin.Context) {
 	req := new(systemReq.UserListReq)
+	fmt.Println("abc", c.Query("deptId"))
+	fmt.Println("abcd", c.Query("username"))
 	tools.Run(c, req, func() (any, any) {
 		return UserLogic.List(c, req)
 	})

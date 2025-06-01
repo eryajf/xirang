@@ -21,7 +21,7 @@ const props = withDefaults(defineProps<FormProps>(), {
   formInline: () => ({
     menuType: 0,
     higherMenuOptions: [],
-    deptID: 1,
+    deptId: 1,
     title: "",
     name: "",
     path: "",

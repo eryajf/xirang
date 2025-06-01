@@ -48,7 +48,7 @@ import {
 export function useUser(tableRef: Ref, treeRef: Ref) {
   const form = reactive({
     // 左侧部门树的id
-    deptID: "",
+    deptId: "",
     username: "",
     phone: "",
     status: "",
@@ -310,13 +310,13 @@ export function useUser(tableRef: Ref, treeRef: Ref) {
   const resetForm = formEl => {
     if (!formEl) return;
     formEl.resetFields();
-    form.deptID = "";
+    form.deptId = "";
     treeRef.value.onTreeReset();
     onSearch();
   };
 
   function onTreeSelect({ id, selected }) {
-    form.deptID = selected ? id : "";
+    form.deptId = selected ? id : "";
     onSearch();
   }
 
@@ -341,7 +341,7 @@ export function useUser(tableRef: Ref, treeRef: Ref) {
           id: row?.id ?? 0,
           title,
           higherDeptOptions: formatHigherDeptOptions(higherDeptOptions.value),
-          deptID: row?.dept.id ?? 0,
+          deptId: row?.dept.id ?? 0,
           nickname: row?.nickname ?? "",
           username: row?.username ?? "",
           password: row?.password ?? "",

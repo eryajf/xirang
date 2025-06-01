@@ -10,7 +10,7 @@ const props = withDefaults(defineProps<FormProps>(), {
   formInline: () => ({
     title: "新增",
     higherDeptOptions: [],
-    deptID: 0,
+    deptId: 0,
     nickname: "",
     username: "",
     password: "",
@@ -131,7 +131,7 @@ defineExpose({ getRef });
       <re-col :span="24">
         <el-form-item label="归属部门">
           <el-cascader
-            v-model="newFormInline.deptID"
+            v-model="newFormInline.deptId"
             class="w-full"
             :options="newFormInline.higherDeptOptions"
             :props="{
