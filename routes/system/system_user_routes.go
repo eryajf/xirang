@@ -2,6 +2,7 @@ package system
 
 import (
 	jwt "github.com/appleboy/gin-jwt/v2"
+	"github.com/eryajf/xirang/middleware"
 	"github.com/gin-gonic/gin"
 )
 
@@ -13,7 +14,7 @@ func (s UserRouter) InitUserRoutes(r *gin.RouterGroup, authMiddleware *jwt.GinJW
 	// 开启jwt认证中间件
 	user.Use(authMiddleware.MiddlewareFunc())
 	// 开启casbin鉴权中间件
-	// user.Use(middleware.CasbinMiddleware())
+	user.Use(middleware.CasbinMiddleware())
 	{
 		user.POST("/add", UserController.Add)                           // 添加用户
 		user.GET("/list", UserController.List)                          // 用户列表

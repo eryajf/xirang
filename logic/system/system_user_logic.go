@@ -78,7 +78,13 @@ func (l UserLogic) List(c *gin.Context, req any) (data any, rspError any) {
 	if err != nil {
 		return nil, tools.NewMySqlError(fmt.Errorf("获取用户列表失败：%s", err.Error()))
 	}
-
+	rests := make([]systemRsp.UserList, 0)
+	if len(users) == 0 {
+		return systemRsp.UserListRsp{
+			Total: 0,
+			List:  rests,
+		}, nil
+	}
 	rets := make([]system.User, 0)
 	for _, user := range users {
 		rets = append(rets, *user)
@@ -87,11 +93,8 @@ func (l UserLogic) List(c *gin.Context, req any) (data any, rspError any) {
 	if err != nil {
 		return nil, tools.NewMySqlError(fmt.Errorf("获取用户总数失败：%s", err.Error()))
 	}
-	fmt.Println(len(rets))
-	var rests []systemRsp.UserList
 	for _, u := range rets {
 		deptTmp := new(system.Dept)
-		fmt.Println(u.Username, u.DeptID)
 		err := deptService.Find(tools.H{"id": u.DeptID}, deptTmp)
 		if err != nil {
 			return nil, tools.NewMySqlError(fmt.Errorf("在MySQL查询部门失败：%s", err.Error()))
@@ -183,6 +186,7 @@ func (l UserLogic) Update(c *gin.Context, req any) (data any, rspError any) {
 
 // Delete 删除数据
 func (l UserLogic) Delete(c *gin.Context, req any) (data any, rspError any) {
+	// TODO: 这里的前端传参字段对应有些问题
 	r, ok := req.(*systemReq.UserDeleteReq)
 	if !ok {
 		return nil, tools.ReqAssertErr
