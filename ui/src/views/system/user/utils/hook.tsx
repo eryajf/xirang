@@ -114,7 +114,7 @@ export function useUser(tableRef: Ref, treeRef: Ref) {
       cellRenderer: ({ row, props }) => (
         <el-tag
           size={props.size}
-          type={row.gender === 1 ? "danger" : null}
+          type={row.gender === 2 ? "danger" : null}
           effect="plain"
         >
           {row.gender === 1 ? "男" : "女"}
@@ -255,9 +255,9 @@ export function useUser(tableRef: Ref, treeRef: Ref) {
     console.log(row);
   }
 
-  async function handleDelete(row) {
-    let rst = await deleteUser({ id: row.id });
-    checkResult(rst, `您删除了部门名称为${row.name}的这条数据`);
+  async function handleDelete(row: { id: number; username: string }) {
+    const rst = await deleteUser([row.id]);
+    checkResult(rst, `成功删除了 ${row.username} 这条数据!`);
   }
 
   function handleSizeChange(val: number) {
@@ -283,13 +283,11 @@ export function useUser(tableRef: Ref, treeRef: Ref) {
   }
 
   /** 批量删除 */
-  function onbatchDel() {
-    // 返回当前选中的行
+  async function onbatchDel() {
     const curSelected = tableRef.value.getTableRef().getSelectionRows();
-    // 接下来根据实际业务，通过选中行的某项数据，比如下面的id，调用接口进行批量删除
-    message(`已删除用户编号为 ${getKeyList(curSelected, "id")} 的数据`, {
-      type: "success"
-    });
+    const ids = curSelected.map(row => row.id);
+    const rst = await deleteUser(ids);
+    checkResult(rst, `删除成功!`);
     tableRef.value.getTableRef().clearSelection();
     onSearch();
   }
@@ -349,7 +347,7 @@ export function useUser(tableRef: Ref, treeRef: Ref) {
           email: row?.email ?? "",
           gender: row?.gender ?? 1,
           status: row?.status ?? 1,
-          remark: row?.remark ?? "",
+          remark: row?.remark ?? ""
         }
       },
       width: "46%",
@@ -366,13 +364,13 @@ export function useUser(tableRef: Ref, treeRef: Ref) {
             message(result.msg, { type: "error" });
             return;
           }
-          message(`您${title}了部门名称为${curData.username}的这条数据`, {
+          message(`您 ${title} 了名称为 ${curData.username} 的这条数据`, {
             type: "success"
           });
           done(); // 关闭弹框
           onSearch(); // 刷新表格数据
         };
-        FormRef.validate(async valid => {
+        FormRef.validate( async valid => {
           if (valid) {
             console.log("curData", curData);
             // 表单规则校验通过

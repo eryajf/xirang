@@ -57,7 +57,7 @@ export const getUserRoleIds = (params?: object) => {
   );
 };
 
-/** 新增部门 */
+/** 新增用户 */
 export const addUser = (data: Partial<SysUser>) =>
   http.request<ApiResult>("post", baseUrlApi("/system/user/add"), {
     data
@@ -69,14 +69,16 @@ export const changeUserStatus = (data: Partial<SysUser>) =>
     data
   });
 
-/** 更新部门 */
+/** 更新用户 */
 export const updateUser = (data: Partial<SysUser>) =>
   http.request<ApiResult>("post", baseUrlApi("/system/user/update"), {
     data
   });
 
-/** 删除部门 */
-export const deleteUser = (data: Partial<SysUser>) =>
+/** 删除用户 */
+export const deleteUser = (ids: number[]) =>
   http.request<ApiResult>("post", baseUrlApi("/system/user/delete"), {
-    data
+    data: {
+      ids
+    }
   });

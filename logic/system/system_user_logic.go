@@ -85,15 +85,11 @@ func (l UserLogic) List(c *gin.Context, req any) (data any, rspError any) {
 			List:  rests,
 		}, nil
 	}
-	rets := make([]system.User, 0)
-	for _, user := range users {
-		rets = append(rets, *user)
-	}
 	count, err := userService.ListCount(r)
 	if err != nil {
 		return nil, tools.NewMySqlError(fmt.Errorf("获取用户总数失败：%s", err.Error()))
 	}
-	for _, u := range rets {
+	for _, u := range users {
 		deptTmp := new(system.Dept)
 		err := deptService.Find(tools.H{"id": u.DeptID}, deptTmp)
 		if err != nil {
@@ -193,7 +189,11 @@ func (l UserLogic) Delete(c *gin.Context, req any) (data any, rspError any) {
 	}
 	_ = c
 
-	for _, id := range r.UserIds {
+	if len(r.Ids) == 0 {
+		return nil, tools.NewValidatorError(fmt.Errorf("没有选择要删除的用户"))
+	}
+
+	for _, id := range r.Ids {
 		filter := tools.H{"id": int(id)}
 		if !userService.Exist(filter) {
 			return nil, tools.NewMySqlError(fmt.Errorf("有用户不存在"))
@@ -205,11 +205,11 @@ func (l UserLogic) Delete(c *gin.Context, req any) (data any, rspError any) {
 		return nil, tools.NewMySqlError(fmt.Errorf("获取当前登陆用户失败"))
 	}
 
-	if funk.Contains(r.UserIds, ctxUser.ID) {
+	if funk.Contains(r.Ids, ctxUser.ID) {
 		return nil, tools.NewValidatorError(fmt.Errorf("用户不能删除自己"))
 	}
 
-	err = userService.Delete(r.UserIds)
+	err = userService.Delete(r.Ids)
 	if err != nil {
 		return nil, tools.NewMySqlError(fmt.Errorf("在MySQL删除用户失败: %s", err.Error()))
 	}

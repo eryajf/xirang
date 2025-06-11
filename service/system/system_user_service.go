@@ -45,6 +45,7 @@ func (s UserService) List(req *systemReq.UserListReq) ([]*system.User, error) {
 	if mobile != "" {
 		db = db.Where("mobile LIKE ?", fmt.Sprintf("%%%s%%", mobile))
 	}
+	fmt.Println("-------", req.DeptId)
 	deptId := req.DeptId
 	if deptId != 0 {
 		db = db.Where("dept_id = ?", deptId)
@@ -219,11 +220,11 @@ func (s UserService) Delete(ids []uint) error {
 		}
 	}
 
-	// 删除用户在group的关联
-	err = common.DB.Debug().Exec("DELETE FROM group_users WHERE user_id IN (?)", ids).Error
-	if err != nil {
-		return err
-	}
+	// // 删除用户在group的关联
+	// err = common.DB.Debug().Exec("DELETE FROM group_users WHERE user_id IN (?)", ids).Error
+	// if err != nil {
+	// 	return err
+	// }
 
 	return err
 }

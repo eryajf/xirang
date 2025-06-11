@@ -30,7 +30,7 @@ type UserAddReq struct {
 	Avatar        string `json:"avatar"`
 	Introduction  string `json:"introduction"`
 	Status        uint   `json:"status" validate:"oneof=1 0"`
-	DeptID        uint   `json:"deptId" `
+	DeptID        uint   `json:"deptId" validate:"required,min=1"`
 	RoleIds       []uint `json:"roleIds"`
 }
 
@@ -53,12 +53,12 @@ type UserUpdateReq struct {
 	Status        uint   `json:"status" validate:"oneof=1 0"`
 	Source        string `json:"source" validate:"min=0,max=20"`
 	RoleIds       []uint `json:"roleIds" validate:"required"`
-	DeptID        uint   `json:"deptId" validate:"required"`
+	DeptID        uint   `json:"deptId" validate:"required,min=1"`
 }
 
 // UserDeleteReq 批量删除资源结构体
 type UserDeleteReq struct {
-	UserIds []uint `json:"userIds" validate:"required"`
+	Ids []uint `json:"ids" validate:"required"`
 }
 
 // UserChangePwdReq 修改密码结构体
