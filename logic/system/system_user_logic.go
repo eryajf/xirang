@@ -28,6 +28,7 @@ func (l UserLogic) Add(c *gin.Context, req any) (data any, rspError any) {
 		return nil, tools.NewValidatorError(fmt.Errorf("用户名已存在,请勿重复添加"))
 	}
 
+	// TODO: 创建的时候没有传递角色信息，这个需要加上。
 	roles, err := roleService.GetRolesByIds(r.RoleIds)
 	if err != nil {
 		return nil, tools.NewValidatorError(fmt.Errorf("根据角色ID获取角色信息失败"))

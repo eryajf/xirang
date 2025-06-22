@@ -13,6 +13,7 @@ export const formRules = reactive(<FormRules>{
   password: [{ required: true, message: "用户密码为必填项", trigger: "blur" }],
   givenName: [{ required: true, message: "姓名为必填项", trigger: "blur" }],
   jobNumber: [{ required: true, message: "工号为必填项", trigger: "blur" }],
+  deptId: [{ required: true, message: "所属部门为必填项", trigger: "blur" }],
   mobile: [
     {
       required: false,

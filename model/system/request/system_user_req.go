@@ -41,19 +41,17 @@ type UserUpdateReq struct {
 	Password      string `json:"password"`
 	Nickname      string `json:"nickname" validate:"required,min=0,max=20"`
 	GivenName     string `json:"givenName" validate:"min=0,max=20"`
-	Email         string `json:"email" validate:"required,min=0,max=100"`
-	Gender        uint   `json:"gender" validate:"required,oneof=1 2 3"`
-	JobNumber     string `json:"jobNumber" validate:"required,min=0,max=20"`
-	PostalAddress string `json:"postalAddress" validate:"min=0,max=255"`
-	Departments   string `json:"departments" validate:"min=0,max=255"`
-	Position      string `json:"position" validate:"min=0,max=255"`
-	Mobile        string `json:"mobile" validate:"required,checkMobile"`
+	Email         string `json:"email" `
+	Gender        uint   `json:"gender" `
+	JobNumber     string `json:"jobNumber"`
+	PostalAddress string `json:"postalAddress"`
+	Position      string `json:"position"`
+	Mobile        string `json:"mobile"`
 	Avatar        string `json:"avatar"`
-	Introduction  string `json:"introduction" validate:"min=0,max=255"`
+	Introduction  string `json:"introduction"`
 	Status        uint   `json:"status" validate:"oneof=1 0"`
-	Source        string `json:"source" validate:"min=0,max=20"`
-	RoleIds       []uint `json:"roleIds" validate:"required"`
 	DeptID        uint   `json:"deptId" validate:"required,min=1"`
+	RoleIds       []uint `json:"roleIds"`
 }
 
 // UserDeleteReq 批量删除资源结构体
