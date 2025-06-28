@@ -109,6 +109,7 @@ func (l UserLogic) List(c *gin.Context, req any) (data any, rspError any) {
 			Position:      u.Position,
 			Introduction:  u.Introduction,
 			Status:        u.Status,
+			Roles:         u.Roles,
 			CreatedAt:     u.CreatedAt.Format("2006-01-02 15:04:05"),
 			Dept: systemRsp.Dept{
 				ID:   deptTmp.ID,
@@ -155,6 +156,7 @@ func (l UserLogic) Update(c *gin.Context, req any) (data any, rspError any) {
 	// 拼装新的用户信息
 	user := system.User{
 		BaseModel:     oldData.BaseModel,
+		Status:        oldData.Status,
 		Username:      r.Username,
 		Nickname:      r.Nickname,
 		GivenName:     r.GivenName,
@@ -162,6 +164,7 @@ func (l UserLogic) Update(c *gin.Context, req any) (data any, rspError any) {
 		JobNumber:     r.JobNumber,
 		Mobile:        r.Mobile,
 		Avatar:        r.Avatar,
+		Gender:        r.Gender,
 		PostalAddress: r.PostalAddress,
 		Position:      r.Position,
 		Introduction:  r.Introduction,

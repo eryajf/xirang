@@ -22,6 +22,8 @@ interface FormItemProps {
   postalAddress: string;
   /** 工号 */
   jobNumber: string;
+  /** 角色ID列表 */
+  roleIds: Array<number>;
 }
 interface FormProps {
   formInline: FormItemProps;

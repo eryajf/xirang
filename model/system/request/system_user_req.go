@@ -2,21 +2,6 @@ package request
 
 // UserAddReq 创建资源结构体
 type UserAddReq struct {
-	// Username      string `json:"username" validate:"required,min=2,max=20"`
-	// Password      string `json:"password"`
-	// Nickname      string `json:"nickname" validate:"required,min=0,max=20"`
-	// GivenName     string `json:"givenName" validate:"min=0,max=20"`
-	// Email         string `json:"email" validate:"required,min=0,max=100"`
-	// Gender        uint   `json:"gender" validate:"required,oneof=1 2 3"`
-	// JobNumber     string `json:"jobNumber" validate:"required,min=0,max=20"`
-	// PostalAddress string `json:"postalAddress" validate:"min=0,max=255"`
-	// Position      string `json:"position" validate:"min=0,max=255"`
-	// Mobile        string `json:"mobile" validate:"required,checkMobile"`
-	// Avatar        string `json:"avatar"`
-	// Introduction  string `json:"introduction" validate:"min=0,max=255"`
-	// Status        uint   `json:"status" validate:"oneof=1 0"`
-	// DeptID        uint   `json:"deptID" validate:"required"`
-	// RoleIds       []uint `json:"roleIds" validate:"required"`
 	Username      string `json:"username" validate:"required,min=2,max=20"`
 	Password      string `json:"password" validate:"required"`
 	Nickname      string `json:"nickname" validate:"required,min=0,max=20"`

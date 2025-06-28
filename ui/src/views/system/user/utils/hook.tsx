@@ -122,15 +122,20 @@ export function useUser(tableRef: Ref, treeRef: Ref) {
       )
     },
     {
-      label: "部门",
-      prop: "dept.name",
-      minWidth: 90
-    },
-    {
       label: "手机号码",
       prop: "mobile",
       minWidth: 90,
       formatter: ({ mobile }) => hideTextAtIndex(mobile, { start: 3, end: 6 })
+    },
+    {
+      label: "邮箱",
+      prop: "email",
+      minWidth: 90,
+    },
+    {
+      label: "部门",
+      prop: "dept.name",
+      minWidth: 90
     },
     {
       label: "状态",
@@ -150,6 +155,22 @@ export function useUser(tableRef: Ref, treeRef: Ref) {
           onChange={() => onChange(scope as any)}
         />
       )
+    },
+    {
+      label: "角色",
+      prop: "roles",
+      minWidth: 150,
+      cellRenderer: ({ row }) => {
+        const roles = row.roles.map((role: { name: any; }) => role.name).join("、");
+        return (
+          <span
+            class="text-ellipsis"
+            style={{ display: "-webkit-box", WebkitLineClamp: 1 }}
+          >
+            {roles || "无"}
+          </span>
+        );
+      }
     },
     {
       label: "创建时间",
@@ -257,7 +278,7 @@ export function useUser(tableRef: Ref, treeRef: Ref) {
 
   async function handleDelete(row: { id: number; username: string }) {
     const rst = await deleteUser([row.id]);
-    checkResult(rst, `成功删除了 ${row.username} 这条数据!`);
+    checkResult(rst, `删除成功!`);
   }
 
   function handleSizeChange(val: number) {
@@ -331,7 +352,6 @@ export function useUser(tableRef: Ref, treeRef: Ref) {
   }
 
   function openDialog(title = "新增", row?: FormItemProps) {
-    console.log("新增row", row);
     addDialog({
       title: `${title}用户`,
       props: {
@@ -356,29 +376,38 @@ export function useUser(tableRef: Ref, treeRef: Ref) {
       fullscreenIcon: true,
       closeOnClickModal: false,
       contentRenderer: () => h(editForm, { ref: formRef }),
-      beforeSure: (done, { options }) => {
+      beforeSure: async (done, { options }) => {
         const FormRef = formRef.value.getRef();
         const curData = options.props.formInline as FormItemProps;
-        const checkResult = (result: ApiResult) => {
-          if (result.code !== 0) {
-            message(result.msg, { type: "error" });
-            return;
-          }
-          message(`您 ${title} 了名称为 ${curData.username} 的这条数据`, {
-            type: "success"
-          });
-          done(); // 关闭弹框
-          onSearch(); // 刷新表格数据
-        };
+
         FormRef.validate( async valid => {
           if (valid) {
             console.log("curData", curData);
             // 表单规则校验通过
-            let rst =
-              title === "新增"
-                ? await addUser(curData)
-                : await updateUser(curData);
-            checkResult(rst); // 判断返回值
+            try {
+              // Ensure mobile is always a string
+              const safeCurData = {
+                ...curData,
+                mobile: curData.mobile !== undefined && curData.mobile !== null ? String(curData.mobile) : ""
+              };
+              let rst =
+                title === "新增"
+                  ? await addUser(safeCurData)
+                  : await updateUser(safeCurData);
+
+              if (rst.code === 0) {
+                message(`${title} 成功!`, {
+                  type: "success"
+                });
+                done(); // 关闭弹框
+                onSearch(); // 刷新表格数据
+              } else {
+                message(rst.msg, { type: "error" });
+              }
+            } catch (error) {
+              message(`${title} 失败，请稍后再试！`, { type: "error" });
+              console.error(error); // 打印错误以便调试
+            }
           }
         });
       }

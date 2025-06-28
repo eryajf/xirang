@@ -45,7 +45,6 @@ func (s UserService) List(req *systemReq.UserListReq) ([]*system.User, error) {
 	if mobile != "" {
 		db = db.Where("mobile LIKE ?", fmt.Sprintf("%%%s%%", mobile))
 	}
-	fmt.Println("-------", req.DeptId)
 	deptId := req.DeptId
 	if deptId != 0 {
 		db = db.Where("dept_id = ?", deptId)

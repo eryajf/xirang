@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { onMounted, ref } from "vue";
 import { formRules } from "../utils/rule";
 import { FormProps } from "../utils/types";
 import { usePublicHooks } from "../../hooks";
 import { Plus } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
+import { getRoleList } from "@/api/system/role";
+import type { SysRole } from "@/api/system/role";
 
 const props = withDefaults(defineProps<FormProps>(), {
   formInline: () => ({
@@ -21,8 +23,16 @@ const props = withDefaults(defineProps<FormProps>(), {
     remark: "",
     givenName: "",
     postalAddress: "",
-    jobNumber: ""
+    jobNumber: "",
+    roleIds: []
   })
+});
+
+const roleOptions = ref<SysRole[]>([]);
+
+onMounted(async () => {
+  const { data } = await getRoleList();
+  roleOptions.value = data.list;
 });
 
 const sexOptions = [
@@ -153,6 +163,25 @@ defineExpose({ getRef });
               </div>
             </template>
           </el-cascader>
+        </el-form-item>
+      </re-col>
+
+      <re-col :span="24">
+        <el-form-item label="用户角色" prop="roleIds" required>
+          <el-select
+            v-model="newFormInline.roleIds"
+            placeholder="请选择用户角色"
+            clearable
+            multiple
+            style="width: 100%"
+          >
+            <el-option
+              v-for="item in roleOptions"
+              :key="item.id"
+              :label="item.name"
+              :value="item.id"
+            />
+          </el-select>
         </el-form-item>
       </re-col>
 
