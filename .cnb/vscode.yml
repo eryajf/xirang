@@ -12,3 +12,6 @@ $:
           script: |
             go mod tidy -v
             cd ui && pnpm install && pnpm build
+            curl -SL https://cnb.cool/66666/resource/-/git/raw/main/src/anyquery -o /usr/local/bin/anyquery && chmod +x /usr/local/bin/anyquery
+            npm i -g @anthropic-ai/claude-code
+            claude mcp add xirang-db anyquery --  mcp --database /workspace/data/xirang.db --stdio
