@@ -1,105 +1,78 @@
+// Package tools contains transport-neutral HTTP helpers shared by controllers
+// and middleware. It owns the API envelope so every controller emits the same
+// public contract.
 package tools
 
 import (
-	"fmt"
 	"net/http"
+	"strconv"
 
 	"github.com/gin-gonic/gin"
 )
 
-const (
-	SystemErr    = 500
-	MySqlErr     = 501
-	LdapErr      = 505
-	OperationErr = 506
-	ValidatorErr = 412
-)
-
-var ReqAssertErr = NewRspError(SystemErr, fmt.Errorf("请求异常"))
-
-type RspError struct {
-	code int
-	err  error
+type Envelope struct {
+	Code      int    `json:"code"`
+	Msg       string `json:"msg"`
+	Data      any    `json:"data,omitempty"`
+	Error     any    `json:"error,omitempty"`
+	RequestID string `json:"requestId"`
+}
+type Page struct {
+	Records any   `json:"records"`
+	Current int   `json:"current"`
+	Size    int   `json:"size"`
+	Total   int64 `json:"total"`
+}
+type APIError struct {
+	Key     string `json:"key"`
+	Details any    `json:"details,omitempty"`
 }
 
-func (re *RspError) Error() string {
-	return re.err.Error()
+func RequestID(c *gin.Context) string {
+	value, _ := c.Get("requestId")
+	id, _ := value.(string)
+	return id
 }
-
-func (re *RspError) Code() int {
-	return re.code
+func OK(c *gin.Context, data any) {
+	c.JSON(http.StatusOK, Envelope{Code: 200, Msg: "success", Data: data, RequestID: RequestID(c)})
 }
-
-// NewRspError New
-func NewRspError(code int, err error) *RspError {
-	return &RspError{
-		code: code,
-		err:  err,
+func Created(c *gin.Context, data any) {
+	c.JSON(http.StatusCreated, Envelope{Code: 200, Msg: "created", Data: data, RequestID: RequestID(c)})
+}
+func Fail(c *gin.Context, status int, code, message string) {
+	c.Set("errorKey", code)
+	c.AbortWithStatusJSON(status, Envelope{Code: status, Msg: message, Error: APIError{Key: code}, RequestID: RequestID(c)})
+}
+func FailWithDetails(c *gin.Context, status int, code, message string, details any) {
+	c.Set("errorKey", code)
+	c.AbortWithStatusJSON(status, Envelope{Code: status, Msg: message, Error: APIError{Key: code, Details: details}, RequestID: RequestID(c)})
+}
+func BindJSON(c *gin.Context, value any) bool {
+	if err := c.ShouldBindJSON(value); err != nil {
+		Fail(c, http.StatusBadRequest, "INVALID_ARGUMENT", err.Error())
+		return false
 	}
+	return true
 }
-
-// NewMySqlError mysql错误
-func NewMySqlError(err error) *RspError {
-	return NewRspError(MySqlErr, err)
-}
-
-// NewValidatorError 验证错误
-func NewValidatorError(err error) *RspError {
-	return NewRspError(ValidatorErr, err)
-}
-
-// NewLdapError ldap错误
-func NewLdapError(err error) *RspError {
-	return NewRspError(LdapErr, err)
-}
-
-// NewOperationError 操作错误
-func NewOperationError(err error) *RspError {
-	return NewRspError(OperationErr, err)
-}
-
-// ReloadErr 重新加载错误
-func ReloadErr(err any) *RspError {
-	rspErr, ok := err.(*RspError)
-	if !ok {
-		rspError, ok := err.(error)
-		if !ok {
-			return &RspError{
-				code: SystemErr,
-				err:  fmt.Errorf("unknow error"),
-			}
-		}
-		return &RspError{
-			code: SystemErr,
-			err:  rspError,
-		}
+func UintParam(c *gin.Context, name string) (uint, bool) {
+	value, err := strconv.ParseUint(c.Param(name), 10, 64)
+	if err != nil || value == 0 {
+		Fail(c, http.StatusBadRequest, "INVALID_ARGUMENT", "invalid "+name)
+		return 0, false
 	}
-	return rspErr
+	return uint(value), true
 }
-
-// Success http 成功
-func Success(c *gin.Context, data any) {
-	c.JSON(http.StatusOK, gin.H{
-		"code": 0,
-		"msg":  "success",
-		"data": data,
-	})
-}
-
-// Err http 错误
-func Err(c *gin.Context, err *RspError, data any) {
-	c.JSON(http.StatusOK, gin.H{
-		"code": err.Code(),
-		"msg":  err.Error(),
-		"data": data,
-	})
-}
-
-// 返回前端
-func Response(c *gin.Context, httpStatus int, code int, data gin.H, message string) {
-	c.JSON(httpStatus, gin.H{
-		"code":    code,
-		"data":    data,
-		"message": message,
-	})
+func Pagination(c *gin.Context) (int, int) {
+	current, _ := strconv.Atoi(c.DefaultQuery("current", "1"))
+	size, _ := strconv.Atoi(c.DefaultQuery("size", "20"))
+	if current < 1 {
+		current = 1
+	}
+	if size < 1 {
+		size = 20
+	}
+	if size > 1000 {
+		size = 1000
+	}
+	return current, size
 }

@@ -1,345 +1,338 @@
-<script setup lang="ts">
-import { useRole } from "./utils/hook";
-import { ref, computed, nextTick, onMounted } from "vue";
-import { PureTableBar } from "@/components/RePureTableBar";
-import { useRenderIcon } from "@/components/ReIcon/src/hooks";
-import {
-  delay,
-  subBefore,
-  deviceDetection,
-  useResizeObserver
-} from "@pureadmin/utils";
-
-// import Database from "@iconify-icons/ri/database-2-line";
-// import More from "@iconify-icons/ep/more-filled";
-import Delete from "@iconify-icons/ep/delete";
-import EditPen from "@iconify-icons/ep/edit-pen";
-import Refresh from "@iconify-icons/ep/refresh";
-import Menu from "@iconify-icons/ep/menu";
-import AddFill from "@iconify-icons/ri/add-circle-line";
-import Close from "@iconify-icons/ep/close";
-import Check from "@iconify-icons/ep/check";
-
-defineOptions({
-  name: "SystemRole"
-});
-
-const iconClass = computed(() => {
-  return [
-    "w-[22px]",
-    "h-[22px]",
-    "flex",
-    "justify-center",
-    "items-center",
-    "outline-none",
-    "rounded-[4px]",
-    "cursor-pointer",
-    "transition-colors",
-    "hover:bg-[#0000000f]",
-    "dark:hover:bg-[#ffffff1f]",
-    "dark:hover:text-[#ffffffd9]"
-  ];
-});
-
-const treeRef = ref();
-const formRef = ref();
-const tableRef = ref();
-const contentRef = ref();
-const treeHeight = ref();
-
-const {
-  form,
-  isShow,
-  curRow,
-  loading,
-  columns,
-  rowStyle,
-  dataList,
-  treeData,
-  treeProps,
-  isLinkage,
-  pagination,
-  isExpandAll,
-  isSelectAll,
-  treeSearchValue,
-  // buttonClass,
-  onSearch,
-  resetForm,
-  openDialog,
-  handleMenu,
-  handleSave,
-  handleDelete,
-  filterMethod,
-  transformI18n,
-  onQueryChanged,
-  // handleDatabase,
-  handleSizeChange,
-  handleCurrentChange,
-  handleSelectionChange
-} = useRole(treeRef);
-
-onMounted(() => {
-  useResizeObserver(contentRef, async () => {
-    await nextTick();
-    delay(60).then(() => {
-      treeHeight.value = parseFloat(
-        subBefore(tableRef.value.getTableDoms().tableWrapper.style.height, "px")
-      );
-    });
-  });
-});
-</script>
-
 <template>
-  <div class="main">
-    <el-form
-      ref="formRef"
-      :inline="true"
-      :model="form"
-      class="search-form bg-bg_color w-[99/100] pl-8 pt-[12px] overflow-auto"
-    >
-      <el-form-item label="角色名称：" prop="name">
-        <el-input
-          v-model="form.name"
-          placeholder="请输入角色名称"
-          clearable
-          class="!w-[180px]"
-        />
-      </el-form-item>
-      <el-form-item label="角色标识：" prop="code">
-        <el-input
-          v-model="form.code"
-          placeholder="请输入角色标识"
-          clearable
-          class="!w-[180px]"
-        />
-      </el-form-item>
-      <el-form-item label="状态：" prop="status">
-        <el-select
-          v-model="form.status"
-          placeholder="请选择状态"
-          clearable
-          class="!w-[180px]"
-        >
-          <el-option label="已启用" value="1" />
-          <el-option label="已停用" value="0" />
-        </el-select>
-      </el-form-item>
-      <el-form-item>
-        <el-button
-          type="primary"
-          :icon="useRenderIcon('ri:search-line')"
-          :loading="loading"
-          @click="onSearch"
-        >
-          搜索
-        </el-button>
-        <el-button :icon="useRenderIcon(Refresh)" @click="resetForm(formRef)">
-          重置
-        </el-button>
-      </el-form-item>
-    </el-form>
+  <div class="system-management-page">
+    <SystemPageHeader title="角色管理" description="配置角色基础信息以及菜单、按钮和 API 权限。">
+      <template #actions>
+        <ElButton v-auth="'role:create'" type="primary" @click="openEditor()">新增角色</ElButton>
+        <ElButton :loading="loading" @click="load">刷新</ElButton>
+      </template>
+    </SystemPageHeader>
 
-    <div
-      ref="contentRef"
-      :class="['flex', deviceDetection() ? 'flex-wrap' : '']"
-    >
-      <PureTableBar
-        :class="[isShow && !deviceDetection() ? '!w-[60vw]' : 'w-full']"
-        style="transition: width 220ms cubic-bezier(0.4, 0, 0.2, 1)"
-        title="角色管理"
-        :columns="columns"
-        @refresh="onSearch"
-      >
-        <template #buttons>
-          <el-button
-            type="primary"
-            :icon="useRenderIcon(AddFill)"
-            @click="openDialog()"
-          >
-            新增角色
-          </el-button>
-        </template>
-        <template v-slot="{ size, dynamicColumns }">
-          <pure-table
-            ref="tableRef"
-            align-whole="center"
-            showOverflowTooltip
-            table-layout="auto"
-            :loading="loading"
-            :size="size"
-            adaptive
-            :row-style="rowStyle"
-            :adaptiveConfig="{ offsetBottom: 108 }"
-            :data="dataList"
-            :columns="dynamicColumns"
-            :pagination="pagination"
-            :paginationSmall="size === 'small' ? true : false"
-            :header-cell-style="{
-              background: 'var(--el-fill-color-light)',
-              color: 'var(--el-text-color-primary)'
-            }"
-            @selection-change="handleSelectionChange"
-            @page-size-change="handleSizeChange"
-            @page-current-change="handleCurrentChange"
-          >
-            <template #operation="{ row }">
-              <el-button
-                class="reset-margin"
-                link
-                type="primary"
-                :size="size"
-                :icon="useRenderIcon(EditPen)"
-                @click="openDialog('修改', row)"
-              >
-                修改
-              </el-button>
-              <el-popconfirm
-                :title="`是否确认删除角色名称为${row.name}的这条数据`"
-                @confirm="handleDelete(row)"
-              >
-                <template #reference>
-                  <el-button
-                    class="reset-margin"
-                    link
-                    type="primary"
-                    :size="size"
-                    :icon="useRenderIcon(Delete)"
-                  >
-                    删除
-                  </el-button>
-                </template>
-              </el-popconfirm>
-              <el-button
-                class="reset-margin"
-                link
-                type="primary"
-                :size="size"
-                :icon="useRenderIcon(Menu)"
-                @click="handleMenu(row)"
-              >
-                权限
-              </el-button>
-              <!-- <el-dropdown>
-              <el-button
-                class="ml-3 mt-[2px]"
-                link
-                type="primary"
-                :size="size"
-                :icon="useRenderIcon(More)"
-              />
-              <template #dropdown>
-                <el-dropdown-menu>
-                  <el-dropdown-item>
-                    <el-button
-                      :class="buttonClass"
-                      link
-                      type="primary"
-                      :size="size"
-                      :icon="useRenderIcon(Menu)"
-                      @click="handleMenu"
-                    >
-                      菜单权限
-                    </el-button>
-                  </el-dropdown-item>
-                  <el-dropdown-item>
-                    <el-button
-                      :class="buttonClass"
-                      link
-                      type="primary"
-                      :size="size"
-                      :icon="useRenderIcon(Database)"
-                      @click="handleDatabase"
-                    >
-                      数据权限
-                    </el-button>
-                  </el-dropdown-item>
-                </el-dropdown-menu>
-              </template>
-            </el-dropdown> -->
-            </template>
-          </pure-table>
-        </template>
-      </PureTableBar>
+    <ElCard class="system-filter-card">
+      <ElForm class="system-filter-form" inline @submit.prevent="search">
+        <ElFormItem label="关键词">
+          <ElInput v-model="query.keyword" clearable placeholder="角色名称或编码" />
+        </ElFormItem>
+        <ElFormItem class="system-filter-actions">
+          <ElButton type="primary" native-type="submit">查询</ElButton>
+        </ElFormItem>
+      </ElForm>
+    </ElCard>
 
-      <div
-        v-if="isShow"
-        class="!min-w-[calc(100vw-60vw-268px)] mt-2 px-2 pb-2 bg-bg_color ml-2 overflow-auto"
-      >
-        <div class="flex justify-between w-full px-3 pt-5 pb-4">
-          <div class="flex">
-            <span :class="iconClass">
-              <IconifyIconOffline
-                v-tippy="{
-                  content: '关闭'
-                }"
-                class="dark:text-white"
-                width="18px"
-                height="18px"
-                :icon="Close"
-                @click="handleMenu"
-              />
-            </span>
-            <span :class="[iconClass, 'ml-2']">
-              <IconifyIconOffline
-                v-tippy="{
-                  content: '保存菜单权限'
-                }"
-                class="dark:text-white"
-                width="18px"
-                height="18px"
-                :icon="Check"
-                @click="handleSave"
-              />
-            </span>
-          </div>
-          <p class="font-bold truncate">
-            菜单权限
-            {{ `${curRow?.name ? `（${curRow.name}）` : ""}` }}
-          </p>
-        </div>
-        <el-input
-          v-model="treeSearchValue"
-          placeholder="请输入菜单进行搜索"
-          class="mb-1"
-          clearable
-          @input="onQueryChanged"
-        />
-        <div class="flex flex-wrap">
-          <el-checkbox v-model="isExpandAll" label="展开/折叠" />
-          <el-checkbox v-model="isSelectAll" label="全选/全不选" />
-          <el-checkbox v-model="isLinkage" label="父子联动" />
-        </div>
-        <el-tree-v2
-          ref="treeRef"
-          show-checkbox
-          :data="treeData"
-          :props="treeProps"
-          :height="treeHeight"
-          :check-strictly="!isLinkage"
-          :filter-method="filterMethod"
-        >
-          <template #default="{ node }">
-            <span>{{ transformI18n(node.label) }}</span>
+    <ElCard class="system-table-card">
+      <ElTable v-loading="loading" :data="page.records">
+        <ElTableColumn prop="name" label="角色名称" min-width="140" />
+        <ElTableColumn prop="code" label="角色编码" min-width="150" />
+        <ElTableColumn prop="description" label="描述" min-width="180" />
+        <ElTableColumn label="状态" width="90">
+          <template #default="{ row }">
+            <ElTag :type="row.status === 'ENABLED' ? 'success' : 'info'">
+              {{ row.status === 'ENABLED' ? '启用' : '停用' }}
+            </ElTag>
           </template>
-        </el-tree-v2>
-      </div>
-    </div>
+        </ElTableColumn>
+        <ElTableColumn label="类型" width="90">
+          <template #default="{ row }">{{ row.isSystem ? '系统' : '普通' }}</template>
+        </ElTableColumn>
+        <ElTableColumn label="操作" width="220" fixed="right">
+          <template #default="{ row }">
+            <ElButton
+              v-if="
+                !row.isSystem &&
+                (hasAuth('role:menu-permissions') || hasAuth('role:api-permissions'))
+              "
+              link
+              type="primary"
+              @click="openPermissions(row)"
+            >
+              授权
+            </ElButton>
+            <ElButton v-if="!row.isSystem" v-auth="'role:update'" link @click="openEditor(row)">
+              编辑
+            </ElButton>
+            <ElButton
+              v-if="!row.isSystem"
+              v-auth="'role:delete'"
+              link
+              type="danger"
+              @click="remove(row)"
+            >
+              删除
+            </ElButton>
+          </template>
+        </ElTableColumn>
+      </ElTable>
+      <ElPagination
+        v-model:current-page="query.current"
+        v-model:page-size="query.size"
+        class="system-pagination"
+        :total="page.total"
+        layout="total, sizes, prev, pager, next"
+        @change="load"
+      />
+    </ElCard>
+
+    <ElDialog
+      v-model="editorVisible"
+      class="system-dialog"
+      :title="form.id ? '编辑角色' : '新增角色'"
+    >
+      <ElForm label-width="90px">
+        <ElFormItem label="角色名称" required><ElInput v-model="form.name" /></ElFormItem>
+        <ElFormItem label="角色编码" required>
+          <ElInput v-model="form.code" :disabled="Boolean(form.id)" />
+        </ElFormItem>
+        <ElFormItem label="描述">
+          <ElInput v-model="form.description" type="textarea" :rows="3" />
+        </ElFormItem>
+        <ElFormItem label="状态">
+          <ElRadioGroup v-model="form.status">
+            <ElRadio value="ENABLED">启用</ElRadio>
+            <ElRadio value="DISABLED">停用</ElRadio>
+          </ElRadioGroup>
+        </ElFormItem>
+      </ElForm>
+      <template #footer>
+        <ElButton @click="editorVisible = false">取消</ElButton>
+        <ElButton
+          v-auth="form.id ? 'role:update' : 'role:create'"
+          type="primary"
+          :loading="savingRole"
+          @click="saveRole"
+        >
+          保存
+        </ElButton>
+      </template>
+    </ElDialog>
+
+    <ElDialog
+      v-model="permissionVisible"
+      class="system-dialog system-dialog--wide"
+      :title="`角色授权 · ${selectedRole?.name || ''}`"
+    >
+      <ElTabs v-model="activeTab">
+        <ElTabPane label="菜单与按钮" name="menu">
+          <ElAlert
+            title="页面与其按钮权限一起保存；并发修改会提示重新加载。"
+            type="info"
+            :closable="false"
+            class="mb-3"
+          />
+          <div class="system-permission-scroll">
+            <ElTree
+              ref="menuTreeRef"
+              :data="menus"
+              node-key="id"
+              show-checkbox
+              check-strictly
+              default-expand-all
+              :props="{ label: 'title', children: 'children' }"
+            />
+          </div>
+          <div class="mt-4 text-right">
+            <ElButton
+              v-auth="'role:menu-permissions'"
+              type="primary"
+              :loading="savingMenuPermissions"
+              @click="saveMenuPermissions"
+            >
+              保存菜单权限
+            </ElButton>
+          </div>
+        </ElTabPane>
+        <ElTabPane label="API 权限" name="api">
+          <ElAlert
+            v-if="historicalAssignedApis.length"
+            :title="`保留了 ${historicalAssignedApis.length} 个待审核、停用或已下线接口的历史授权；这些接口当前不会放行。`"
+            type="warning"
+            :closable="false"
+            class="mb-3"
+          />
+          <div class="system-permission-scroll">
+            <ElTable
+              ref="apiTableRef"
+              :data="assignableApis"
+              max-height="480"
+              @selection-change="apiSelection = $event"
+            >
+              <ElTableColumn type="selection" width="48" />
+              <ElTableColumn prop="group" label="分组" width="120" />
+              <ElTableColumn prop="name" label="名称" min-width="160" />
+              <ElTableColumn prop="method" label="方法" width="90" />
+              <ElTableColumn prop="path" label="路径" min-width="240" />
+            </ElTable>
+          </div>
+          <div class="mt-4 text-right">
+            <ElButton
+              v-auth="'role:api-permissions'"
+              type="primary"
+              :loading="savingApiPermissions"
+              @click="saveApiPermissions"
+            >
+              保存 API 权限
+            </ElButton>
+          </div>
+        </ElTabPane>
+      </ElTabs>
+    </ElDialog>
   </div>
 </template>
 
-<style scoped lang="scss">
-:deep(.el-dropdown-menu__item i) {
-  margin: 0;
-}
+<script setup lang="ts">
+  import {
+    createRole,
+    deleteRole,
+    fetchApiResources,
+    fetchGetMenuList,
+    fetchGetRoleList,
+    fetchRolePermissions,
+    updateRole,
+    updateRoleApiPermissions,
+    updateRoleMenuPermissions,
+    type ApiResourceItem,
+    type MenuItem,
+    type PermissionSnapshot,
+    type RoleItem
+  } from '@/api/system-manage'
+  import SystemPageHeader from '@/components/business/system-page-header/index.vue'
+  import { useAuth } from '@/hooks/core/useAuth'
+  import { ElMessageBox } from 'element-plus'
+  import { findHistoricalAssignedApis, normalizeMenuPermissionSelection } from './permission-utils'
 
-.main-content {
-  margin: 24px 24px 0 !important;
-}
+  defineOptions({ name: 'SystemRole' })
 
-.search-form {
-  :deep(.el-form-item) {
-    margin-bottom: 12px;
+  const { hasAuth } = useAuth()
+  const query = reactive({ keyword: '', current: 1, size: 20 })
+  const page = reactive({ records: [] as RoleItem[], total: 0 })
+  const loading = ref(false)
+  const savingRole = ref(false)
+  const savingMenuPermissions = ref(false)
+  const savingApiPermissions = ref(false)
+  const editorVisible = ref(false)
+  const permissionVisible = ref(false)
+  const selectedRole = ref<RoleItem>()
+  const permissions = ref<PermissionSnapshot>()
+  const menus = ref<MenuItem[]>([])
+  const apis = ref<ApiResourceItem[]>([])
+  const apiSelection = ref<ApiResourceItem[]>([])
+  const menuTreeRef = ref()
+  const apiTableRef = ref()
+  const activeTab = ref('menu')
+  const emptyForm = () => ({
+    id: 0,
+    name: '',
+    code: '',
+    description: '',
+    status: 'ENABLED'
+  })
+  const form = reactive(emptyForm())
+  const assignableApis = computed(() =>
+    apis.value.filter((api) => api.accessType === 'PERMISSIONED' && api.lifecycle === 'ACTIVE')
+  )
+  const historicalAssignedApis = computed(() => {
+    return findHistoricalAssignedApis(apis.value, permissions.value?.api.apiResourceIds || [])
+  })
+
+  async function load() {
+    loading.value = true
+    try {
+      const result = await fetchGetRoleList(query)
+      page.records = result.records
+      page.total = result.total
+    } finally {
+      loading.value = false
+    }
   }
-}
-</style>
+
+  function search() {
+    query.current = 1
+    void load()
+  }
+
+  function openEditor(row?: RoleItem) {
+    Object.assign(form, emptyForm(), row || {})
+    editorVisible.value = true
+  }
+
+  async function saveRole() {
+    if (!form.name || !form.code) return ElMessage.warning('请填写名称和编码')
+    savingRole.value = true
+    try {
+      if (form.id) await updateRole(form.id, form)
+      else await createRole(form)
+      editorVisible.value = false
+      ElMessage.success('保存成功')
+      await load()
+    } finally {
+      savingRole.value = false
+    }
+  }
+
+  async function remove(row: RoleItem) {
+    await ElMessageBox.confirm(`确定删除角色“${row.name}”吗？`, '删除确认')
+    await deleteRole(row.id)
+    await load()
+  }
+
+  async function openPermissions(row: RoleItem) {
+    selectedRole.value = row
+    const [snapshot, menuTree, apiPage] = await Promise.all([
+      fetchRolePermissions(row.id),
+      fetchGetMenuList(),
+      fetchApiResources({ current: 1, size: 1000 })
+    ])
+    permissions.value = snapshot
+    menus.value = menuTree
+    apis.value = apiPage.records
+    permissionVisible.value = true
+    await nextTick()
+    menuTreeRef.value?.setCheckedKeys([
+      ...(snapshot.menu.menuIds || []),
+      ...(snapshot.menu.buttonIds || [])
+    ])
+    apiTableRef.value?.clearSelection()
+    for (const api of assignableApis.value) {
+      if (snapshot.api.apiResourceIds.includes(api.id)) {
+        apiTableRef.value?.toggleRowSelection(api, true)
+      }
+    }
+  }
+
+  async function saveMenuPermissions() {
+    if (!selectedRole.value || !permissions.value) return
+    savingMenuPermissions.value = true
+    try {
+      const { menuIds, buttonIds } = normalizeMenuPermissionSelection(
+        menus.value,
+        menuTreeRef.value.getCheckedKeys().map(Number)
+      )
+      const result = await updateRoleMenuPermissions(
+        selectedRole.value.id,
+        menuIds,
+        buttonIds,
+        permissions.value.menu.etag
+      )
+      permissions.value.menu = result
+      ElMessage.success('菜单权限已保存')
+    } finally {
+      savingMenuPermissions.value = false
+    }
+  }
+
+  async function saveApiPermissions() {
+    if (!selectedRole.value || !permissions.value) return
+    savingApiPermissions.value = true
+    try {
+      const result = await updateRoleApiPermissions(
+        selectedRole.value.id,
+        apiSelection.value.map((item) => item.id),
+        permissions.value.api.etag
+      )
+      permissions.value.api = result
+      ElMessage.success('API 权限已保存')
+    } finally {
+      savingApiPermissions.value = false
+    }
+  }
+
+  onMounted(load)
+</script>

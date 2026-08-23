@@ -1,13 +1,18 @@
+// Package logic holds cross-entity business rules and transaction orchestration.
 package logic
 
 import (
-	"github.com/eryajf/xirang/logic/example"
-	"github.com/eryajf/xirang/logic/system"
+	authlogic "github.com/eryajf/xirang/logic/auth"
+	systemlogic "github.com/eryajf/xirang/logic/system"
+	"github.com/eryajf/xirang/service"
 )
 
-type LogicGroup struct {
-	SystemLogicGroup  system.LogicGroup
-	ExampleLogicGroup example.LogicGroup
+type Group struct {
+	Services *service.Group
+	Auth     *authlogic.Logic
+	System   *systemlogic.Logic
 }
 
-var LogicGroupApp = new(LogicGroup)
+func NewGroup(services *service.Group) *Group {
+	return &Group{Services: services, Auth: authlogic.New(services.Auth), System: systemlogic.New(services.System)}
+}

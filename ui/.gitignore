@@ -1,22 +1,14 @@
 node_modules
 .DS_Store
-dist
+dist/*
+!dist/.gitkeep
 dist-ssr
 *.local
-.eslintcache
-report.html
-vite.config.*.timestamp*
+.cursorrules
 
-yarn.lock
-npm-debug.log*
-.pnpm-error.log*
-.pnpm-debug.log
-tests/**/coverage/
-
-# Editor directories and files
-.idea
-*.suo
-*.ntvs*
-*.njsproj
-*.sln
-tsconfig.tsbuildinfo
+# Auto-generated files
+src/types/import/auto-imports.d.ts
+src/types/import/components.d.ts
+.auto-import.json
+test-results
+playwright-report

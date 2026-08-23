@@ -1,17 +1,31 @@
-FROM golang:1.17.10 AS builder
+FROM node:22-alpine AS ui-builder
+ENV HUSKY=0
+RUN corepack enable
+WORKDIR /src/ui
+COPY ui/package.json ui/pnpm-lock.yaml ./
+RUN pnpm install --frozen-lockfile
+COPY ui/ ./
+RUN pnpm build
 
-# ENV GOPROXY      https://goproxy.io
+FROM golang:1.24-alpine AS go-builder
+RUN apk add --no-cache ca-certificates git
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+COPY --from=ui-builder /src/ui/dist ./ui/dist
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/xirang ./main.go
 
-RUN mkdir /app
-ADD . /app/
+FROM alpine:3.21
+RUN addgroup -S xirang && adduser -S -G xirang xirang \
+    && mkdir -p /app/data/uploads/branding \
+    && chown -R xirang:xirang /app
 WORKDIR /app
-RUN sed -i 's@localhost:389@openldap:389@g' /app/config.yml \
-    && sed -i 's@host: localhost@host: mysql@g'  /app/config.yml && go build -o xirang .
-
-FROM centos:centos7
-RUN mkdir /app
-WORKDIR /app
-COPY --from=builder /app/ .
-RUN chmod +x wait xirang && yum -y install vim net-tools telnet wget curl sqlite && yum clean all
-
-CMD ./wait && ./xirang
+COPY --from=go-builder /out/xirang /app/xirang
+USER xirang
+ENV SYSTEM_MODE=release \
+    COOKIE_SECURE=true \
+    ENABLE_REFERENCE_MENUS=false
+EXPOSE 8888
+VOLUME ["/app/data"]
+ENTRYPOINT ["/app/xirang"]

@@ -1,282 +1,323 @@
-<script setup lang="ts">
-import { ref } from "vue";
-import tree from "./tree.vue";
-import { useUser } from "./utils/hook";
-import { PureTableBar } from "@/components/RePureTableBar";
-import { useRenderIcon } from "@/components/ReIcon/src/hooks";
-import { Plus } from '@element-plus/icons-vue'
-
-import Upload from "@iconify-icons/ri/upload-line";
-import Role from "@iconify-icons/ri/admin-line";
-import Password from "@iconify-icons/ri/lock-password-line";
-import More from "@iconify-icons/ep/more-filled";
-import Delete from "@iconify-icons/ep/delete";
-import EditPen from "@iconify-icons/ep/edit-pen";
-import Refresh from "@iconify-icons/ep/refresh";
-import AddFill from "@iconify-icons/ri/add-circle-line";
-
-defineOptions({
-  name: "SystemUser"
-});
-
-const treeRef = ref();
-const formRef = ref();
-const tableRef = ref();
-
-const {
-  form,
-  loading,
-  columns,
-  dataList,
-  treeData,
-  treeLoading,
-  selectedNum,
-  pagination,
-  buttonClass,
-  deviceDetection,
-  onSearch,
-  resetForm,
-  onbatchDel,
-  openDialog,
-  onTreeSelect,
-  handleUpdate,
-  handleDelete,
-  // handleUpload,
-  handleReset,
-  handleRole,
-  handleSizeChange,
-  onSelectionCancel,
-  handleCurrentChange,
-  handleSelectionChange
-} = useUser(tableRef, treeRef);
-</script>
-
 <template>
-  <div :class="['flex', 'justify-between', deviceDetection() && 'flex-wrap']">
-    <tree
-      ref="treeRef"
-      :class="['mr-2', deviceDetection() ? 'w-full' : 'min-w-[200px]']"
-      :treeData="treeData"
-      :treeLoading="treeLoading"
-      @tree-select="onTreeSelect"
-    />
-    <div
-      :class="[deviceDetection() ? ['w-full', 'mt-2'] : 'w-[calc(100%-200px)]']"
-    >
-      <el-form
-        ref="formRef"
-        :inline="true"
-        :model="form"
-        class="search-form bg-bg_color w-[99/100] pl-8 pt-[12px] overflow-auto"
-      >
-        <el-form-item label="用户名称：" prop="username">
-          <el-input
-            v-model="form.username"
-            placeholder="请输入用户名称"
-            clearable
-            class="!w-[180px]"
-            @input="onSearch"
-          />
-        </el-form-item>
-        <el-form-item label="姓名：" prop="givenName">
-          <el-input
-            v-model="form.givenName"
-            placeholder="请输入姓名"
-            clearable
-            class="!w-[180px]"
-            @input="onSearch"
-          />
-        </el-form-item>
-        <el-form-item label="工号：" prop="jobNumber">
-          <el-input
-            v-model="form.jobNumber"
-            placeholder="请输入工号"
-            clearable
-            class="!w-[180px]"
-            @input="onSearch"
-          />
-        </el-form-item>
-        <el-form-item label="手机号码：" prop="phone">
-          <el-input
-            v-model="form.phone"
-            placeholder="请输入手机号码"
-            clearable
-            class="!w-[180px]"
-            @input="onSearch"
-          />
-        </el-form-item>
-        <el-form-item label="状态：" prop="status">
-          <el-select
-            v-model="form.status"
-            placeholder="请选择"
-            clearable
-            class="!w-[180px]"
-            @change="onSearch"
-          >
-            <el-option label="已开启" value="1" />
-            <el-option label="已关闭" value="0" />
-          </el-select>
-        </el-form-item>
-        <el-form-item>
-          <el-button
-            type="primary"
-            :icon="useRenderIcon('ri:search-line')"
-            :loading="loading"
-            @click="onSearch"
-          >
-            搜索
-          </el-button>
-          <el-button :icon="useRenderIcon(Refresh)" @click="resetForm(formRef)">
-            重置
-          </el-button>
-        </el-form-item>
-      </el-form>
+  <div class="system-management-page">
+    <SystemPageHeader title="用户管理" description="维护平台用户、所属部门、角色与登录状态。">
+      <template #actions>
+        <ElButton v-auth="'user:create'" type="primary" @click="openEditor()">新增用户</ElButton>
+        <ElButton :loading="loading" @click="load">刷新</ElButton>
+      </template>
+    </SystemPageHeader>
 
-      <PureTableBar title="用户管理" :columns="columns" @refresh="onSearch">
-        <template #buttons>
-          <el-button
-            type="primary"
-            :icon="useRenderIcon(AddFill)"
-            @click="openDialog()"
-          >
-            新增用户
-          </el-button>
-        </template>
-        <template v-slot="{ size, dynamicColumns }">
-          <div
-            v-if="selectedNum > 0"
-            v-motion-fade
-            class="bg-[var(--el-fill-color-light)] w-full h-[46px] mb-2 pl-4 flex items-center"
-          >
-            <div class="flex-auto">
-              <span
-                style="font-size: var(--el-font-size-base)"
-                class="text-[rgba(42,46,54,0.5)] dark:text-[rgba(220,220,242,0.5)]"
-              >
-                已选 {{ selectedNum }} 项
-              </span>
-              <el-button type="primary" text @click="onSelectionCancel">
-                取消选择
-              </el-button>
-            </div>
-            <el-popconfirm title="是否确认删除?" @confirm="onbatchDel">
-              <template #reference>
-                <el-button type="danger" text class="mr-1">
-                  批量删除
-                </el-button>
-              </template>
-            </el-popconfirm>
-          </div>
-          <pure-table
-            ref="tableRef"
-            row-key="id"
-            adaptive
-            :adaptiveConfig="{ offsetBottom: 108 }"
-            align-whole="center"
-            table-layout="auto"
-            :loading="loading"
-            :size="size"
-            :data="dataList"
-            :columns="dynamicColumns"
-            :pagination="pagination"
-            :paginationSmall="size === 'small' ? true : false"
-            :header-cell-style="{
-              background: 'var(--el-fill-color-light)',
-              color: 'var(--el-text-color-primary)'
-            }"
-            @selection-change="handleSelectionChange"
-            @page-size-change="handleSizeChange"
-            @page-current-change="handleCurrentChange"
-          >
-            <template #operation="{ row }">
-              <el-button
-                class="reset-margin"
-                link
-                type="primary"
-                :size="size"
-                :icon="useRenderIcon(EditPen)"
-                @click="openDialog('修改', row)"
-              >
-                修改
-              </el-button>
-              <el-popconfirm
-                :title="`是否确认删除`"
-                @confirm="handleDelete(row)"
-              >
-                <template #reference>
-                  <el-button
-                    class="reset-margin"
-                    link
-                    type="primary"
-                    :size="size"
-                    :icon="useRenderIcon(Delete)"
-                  >
-                    删除
-                  </el-button>
-                </template>
-              </el-popconfirm>
-              <el-dropdown>
-                <el-button
-                  class="ml-3 mt-[2px]"
-                  link
-                  type="primary"
-                  :size="size"
-                  :icon="useRenderIcon(More)"
-                  @click="handleUpdate(row)"
-                />
-                <template #dropdown>
-                  <el-dropdown-menu>
-                    <el-dropdown-item>
-                      <el-button
-                        :class="buttonClass"
-                        link
-                        type="primary"
-                        :size="size"
-                        :icon="useRenderIcon(Password)"
-                        @click="handleReset(row)"
-                      >
-                        重置密码
-                      </el-button>
-                    </el-dropdown-item>
-                    <el-dropdown-item>
-                      <el-button
-                        :class="buttonClass"
-                        link
-                        type="primary"
-                        :size="size"
-                        :icon="useRenderIcon(Role)"
-                        @click="handleRole(row)"
-                      >
-                        分配角色
-                      </el-button>
-                    </el-dropdown-item>
-                  </el-dropdown-menu>
-                </template>
-              </el-dropdown>
-            </template>
-          </pure-table>
-        </template>
-      </PureTableBar>
-    </div>
+    <ElCard class="system-filter-card">
+      <ElForm class="system-filter-form" inline @submit.prevent="search">
+        <ElFormItem label="关键词">
+          <ElInput v-model="query.keyword" clearable placeholder="用户名/姓名/邮箱" />
+        </ElFormItem>
+        <ElFormItem label="状态">
+          <ElSelect v-model="query.status" clearable style="width: 140px">
+            <ElOption label="启用" value="ENABLED" />
+            <ElOption label="停用" value="DISABLED" />
+          </ElSelect>
+        </ElFormItem>
+        <ElFormItem class="system-filter-actions">
+          <ElButton type="primary" native-type="submit">查询</ElButton>
+        </ElFormItem>
+      </ElForm>
+    </ElCard>
+
+    <ElCard class="system-table-card">
+      <ElTable v-loading="loading" :data="page.records" row-key="id">
+        <ElTableColumn prop="username" label="用户名" min-width="130" />
+        <ElTableColumn prop="displayName" label="姓名" min-width="120" />
+        <ElTableColumn prop="departmentName" label="部门" min-width="120" />
+        <ElTableColumn label="角色" min-width="160">
+          <template #default="{ row }">
+            <ElTag v-for="name in row.roleNames" :key="name" class="mr-1">{{ name }}</ElTag>
+          </template>
+        </ElTableColumn>
+        <ElTableColumn prop="email" label="邮箱" min-width="180" />
+        <ElTableColumn label="状态" width="90">
+          <template #default="{ row }">
+            <ElTag :type="row.status === 'ENABLED' ? 'success' : 'info'">
+              {{ row.status === 'ENABLED' ? '启用' : '停用' }}
+            </ElTag>
+          </template>
+        </ElTableColumn>
+        <ElTableColumn label="创建时间" min-width="180">
+          <template #default="{ row }">{{ formatDate(row.createdAt) }}</template>
+        </ElTableColumn>
+        <ElTableColumn label="操作" width="260" fixed="right">
+          <template #default="{ row }">
+            <ElButton v-auth="'user:update'" link type="primary" @click="openEditor(row)">
+              编辑
+            </ElButton>
+            <ElButton
+              v-auth="'user:status'"
+              link
+              :disabled="isProtectedLastSuper(row)"
+              :title="isProtectedLastSuper(row) ? '至少需要保留一个启用的超级管理员' : ''"
+              @click="toggleStatus(row)"
+            >
+              {{ row.status === 'ENABLED' ? '停用' : '启用' }}
+            </ElButton>
+            <ElButton v-auth="'user:reset-password'" link @click="resetPassword(row)">
+              重置密码
+            </ElButton>
+            <ElButton
+              v-auth="'user:delete'"
+              link
+              type="danger"
+              :disabled="row.id === userStore.info.userId || isProtectedLastSuper(row)"
+              :title="row.id === userStore.info.userId ? '不能删除当前登录用户' : ''"
+              @click="remove(row)"
+            >
+              删除
+            </ElButton>
+          </template>
+        </ElTableColumn>
+      </ElTable>
+      <ElPagination
+        v-model:current-page="query.current"
+        v-model:page-size="query.size"
+        class="system-pagination"
+        :total="page.total"
+        layout="total, sizes, prev, pager, next"
+        @change="load"
+      />
+    </ElCard>
+
+    <ElDialog
+      v-model="editorVisible"
+      class="system-dialog"
+      :title="form.id ? '编辑用户' : '新增用户'"
+    >
+      <ElForm label-width="90px">
+        <ElFormItem label="用户名" required>
+          <ElInput v-model="form.username" autocomplete="off" :disabled="Boolean(form.id)" />
+        </ElFormItem>
+        <ElFormItem label="姓名" required>
+          <ElInput v-model="form.displayName" autocomplete="off" />
+        </ElFormItem>
+        <ElFormItem v-if="!form.id" label="初始密码" required>
+          <ElInput
+            v-model="form.password"
+            type="password"
+            autocomplete="new-password"
+            show-password
+            placeholder="至少 12 个字符"
+          />
+        </ElFormItem>
+        <ElFormItem label="邮箱"><ElInput v-model="form.email" /></ElFormItem>
+        <ElFormItem label="手机号"><ElInput v-model="form.phone" /></ElFormItem>
+        <ElFormItem label="部门">
+          <ElTreeSelect
+            v-model="form.departmentId"
+            :data="departmentOptions"
+            check-strictly
+            clearable
+          />
+        </ElFormItem>
+        <ElFormItem v-auth="'user:roles'" label="角色">
+          <ElSelect v-model="form.roleIds" multiple>
+            <ElOption
+              v-for="role in selectableRoles"
+              :key="role.id"
+              :label="role.name"
+              :value="role.id"
+            />
+          </ElSelect>
+        </ElFormItem>
+        <ElFormItem label="状态">
+          <ElRadioGroup v-model="form.status">
+            <ElRadio value="ENABLED">启用</ElRadio>
+            <ElRadio value="DISABLED">停用</ElRadio>
+          </ElRadioGroup>
+        </ElFormItem>
+      </ElForm>
+      <template #footer>
+        <ElButton @click="editorVisible = false">取消</ElButton>
+        <ElButton
+          v-auth="form.id ? 'user:update' : 'user:create'"
+          type="primary"
+          :loading="saving"
+          @click="save"
+        >
+          保存
+        </ElButton>
+      </template>
+    </ElDialog>
   </div>
 </template>
 
-<style scoped lang="scss">
-:deep(.el-dropdown-menu__item i) {
-  margin: 0;
-}
+<script setup lang="ts">
+  import {
+    createUser,
+    deleteUser,
+    fetchDepartments,
+    fetchGetRoleList,
+    fetchGetUserList,
+    resetUserPassword,
+    updateUser,
+    updateUserStatus,
+    type DepartmentItem,
+    type RoleItem,
+    type UserItem
+  } from '@/api/system-manage'
+  import SystemPageHeader from '@/components/business/system-page-header/index.vue'
+  import { useAuth } from '@/hooks/core/useAuth'
+  import { useUserStore } from '@/store/modules/user'
+  import { ElMessageBox } from 'element-plus'
 
-:deep(.el-button:focus-visible) {
-  outline: none;
-}
+  defineOptions({ name: 'SystemUser' })
 
-.main-content {
-  margin: 24px 24px 0 !important;
-}
+  const loading = ref(false)
+  const saving = ref(false)
+  const editorVisible = ref(false)
+  const { hasAuth } = useAuth()
+  const userStore = useUserStore()
+  const roles = ref<RoleItem[]>([])
+  const selectableRoles = computed(() =>
+    roles.value.filter(
+      (role) => !role.isSystem || userStore.info.roles?.includes('super_admin') === true
+    )
+  )
+  const departments = ref<DepartmentItem[]>([])
+  const query = reactive({ keyword: '', status: '', current: 1, size: 20 })
+  const page = reactive({ records: [] as UserItem[], total: 0 })
+  const dateFormatter = new Intl.DateTimeFormat('zh-CN', {
+    dateStyle: 'medium',
+    timeStyle: 'medium'
+  })
+  const emptyForm = () => ({
+    id: 0,
+    username: '',
+    displayName: '',
+    password: '',
+    email: '',
+    phone: '',
+    departmentId: undefined as number | undefined,
+    roleIds: [] as number[],
+    status: 'ENABLED'
+  })
+  const form = reactive(emptyForm())
+  const superRoleId = computed(() => roles.value.find((role) => role.code === 'super_admin')?.id)
+  const enabledSuperCount = computed(
+    () =>
+      page.records.filter(
+        (user) =>
+          user.status === 'ENABLED' &&
+          Boolean(superRoleId.value) &&
+          user.roleIds.includes(superRoleId.value as number)
+      ).length
+  )
 
-.search-form {
-  :deep(.el-form-item) {
-    margin-bottom: 12px;
+  function isProtectedLastSuper(row: UserItem) {
+    return (
+      row.status === 'ENABLED' &&
+      Boolean(superRoleId.value) &&
+      row.roleIds.includes(superRoleId.value as number) &&
+      enabledSuperCount.value <= 1
+    )
   }
-}
-</style>
+
+  const departmentOptions = computed(() => {
+    const map = (items: DepartmentItem[]): any[] =>
+      items.map((item) => ({
+        value: item.id,
+        label: item.name,
+        children: item.children ? map(item.children) : undefined
+      }))
+    return map(departments.value)
+  })
+
+  function formatDate(value: string) {
+    const date = new Date(value)
+    return Number.isNaN(date.getTime()) ? '-' : dateFormatter.format(date)
+  }
+
+  async function load() {
+    loading.value = true
+    try {
+      const result = await fetchGetUserList(query)
+      page.records = result.records
+      page.total = result.total
+    } finally {
+      loading.value = false
+    }
+  }
+
+  function search() {
+    query.current = 1
+    void load()
+  }
+
+  async function loadOptions() {
+    const [rolePage, deptTree] = await Promise.all([
+      fetchGetRoleList({ current: 1, size: 200 }),
+      fetchDepartments(true)
+    ])
+    roles.value = rolePage.records.filter((item) => item.status === 'ENABLED')
+    departments.value = deptTree
+  }
+
+  function openEditor(row?: UserItem) {
+    Object.assign(form, emptyForm(), row || {})
+    form.roleIds = [...(row?.roleIds || [])]
+    editorVisible.value = true
+  }
+
+  async function save() {
+    if (!form.username || !form.displayName || (!form.id && form.password.length < 12)) {
+      return ElMessage.warning('请填写完整信息，密码至少 12 个字符')
+    }
+    saving.value = true
+    try {
+      const payload = {
+        username: form.username,
+        displayName: form.displayName,
+        password: form.password,
+        email: form.email,
+        phone: form.phone,
+        departmentId: form.departmentId,
+        roleIds: hasAuth('user:roles') ? form.roleIds : undefined,
+        status: form.status
+      }
+      if (form.id) await updateUser(form.id, payload)
+      else await createUser(payload)
+      ElMessage.success('保存成功')
+      editorVisible.value = false
+      await load()
+    } finally {
+      saving.value = false
+    }
+  }
+
+  async function toggleStatus(row: UserItem) {
+    await updateUserStatus(row.id, row.status === 'ENABLED' ? 'DISABLED' : 'ENABLED')
+    await load()
+  }
+
+  async function resetPassword(row: UserItem) {
+    const { value } = await ElMessageBox.prompt(
+      '请输入不少于 12 个字符的新密码',
+      `重置 ${row.username} 的密码`,
+      {
+        inputType: 'password',
+        inputValidator: (input: string) => input.length >= 12 || '密码至少 12 个字符'
+      }
+    )
+    await resetUserPassword(row.id, value)
+    ElMessage.success('密码已重置，原会话已失效')
+  }
+
+  async function remove(row: UserItem) {
+    await ElMessageBox.confirm(`确定删除用户“${row.username}”吗？`, '删除确认', {
+      type: 'warning'
+    })
+    await deleteUser(row.id)
+    await load()
+  }
+
+  onMounted(async () => {
+    await Promise.all([load(), loadOptions()])
+  })
+</script>

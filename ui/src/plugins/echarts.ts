@@ -1,44 +1,76 @@
-import type { App } from "vue";
-import * as echarts from "echarts/core";
-import { PieChart, BarChart, LineChart } from "echarts/charts";
-import { CanvasRenderer, SVGRenderer } from "echarts/renderers";
+/**
+ * ECharts 插件配置
+ *
+ * 按需导入 ECharts 图表和组件，减小打包体积。
+ * 只注册项目中实际使用的图表类型和组件。
+ *
+ * @module plugins/echarts
+ * @author Art Design Pro Team
+ */
+
+// ECharts 按需导入配置
+import * as echarts from 'echarts/core'
+
+// 导入图表类型
 import {
-  GridComponent,
-  TitleComponent,
-  PolarComponent,
-  LegendComponent,
-  GraphicComponent,
-  ToolboxComponent,
-  TooltipComponent,
-  DataZoomComponent,
-  VisualMapComponent
-} from "echarts/components";
-
-const { use } = echarts;
-
-use([
-  PieChart,
   BarChart,
   LineChart,
-  CanvasRenderer,
-  SVGRenderer,
-  GridComponent,
+  PieChart,
+  ScatterChart,
+  RadarChart,
+  MapChart,
+  CandlestickChart
+} from 'echarts/charts'
+
+// 导入组件
+import {
   TitleComponent,
-  PolarComponent,
-  LegendComponent,
-  GraphicComponent,
-  ToolboxComponent,
   TooltipComponent,
+  GridComponent,
+  LegendComponent,
   DataZoomComponent,
+  MarkPointComponent,
+  MarkLineComponent,
+  ToolboxComponent,
+  BrushComponent,
+  GeoComponent,
   VisualMapComponent
-]);
+} from 'echarts/components'
 
-/**
- * @description 按需引入echarts，具体看 https://echarts.apache.org/handbook/zh/basics/import/#%E5%9C%A8-typescript-%E4%B8%AD%E6%8C%89%E9%9C%80%E5%BC%95%E5%85%A5
- * @see 温馨提示：必须将 `$echarts` 添加到全局 `globalProperties` ，具体看 https://pure-admin-utils.netlify.app/hooks/useECharts/useECharts#%E4%BD%BF%E7%94%A8%E5%89%8D%E6%8F%90
- */
-export function useEcharts(app: App) {
-  app.config.globalProperties.$echarts = echarts;
-}
+// 导入渲染器
+import { CanvasRenderer } from 'echarts/renderers'
 
-export default echarts;
+// 注册必要的组件
+echarts.use([
+  // 图表类型
+  BarChart,
+  LineChart,
+  PieChart,
+  ScatterChart,
+  RadarChart,
+  MapChart,
+  CandlestickChart,
+
+  // 组件
+  TitleComponent,
+  TooltipComponent,
+  GridComponent,
+  LegendComponent,
+  DataZoomComponent,
+  MarkPointComponent,
+  MarkLineComponent,
+  ToolboxComponent,
+  BrushComponent,
+  GeoComponent,
+  VisualMapComponent,
+
+  // 渲染器
+  CanvasRenderer
+])
+
+// 导出 echarts 实例和类型
+export { echarts }
+export type { EChartsOption, BarSeriesOption } from 'echarts'
+
+// 导出常用的图形工具
+export const graphic = echarts.graphic

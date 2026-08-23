@@ -1,2 +1,4 @@
+# XiRang integration tests
 
-> 因为一些测试场景需要依赖配置的初始化，因此这里单独一个目录放类似的测试
+HTTP contract tests and shared fixtures live here. Unit tests remain beside the
+logic, service, and migration packages they exercise.

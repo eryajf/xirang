@@ -1,0 +1,10 @@
+.git
+.idea
+.vscode
+tmp
+data
+bin
+xirang
+ui/node_modules
+ui/dist
+*.log

@@ -1,26 +1,24 @@
+// Package controller owns HTTP binding and delegates each business group.
 package controller
 
 import (
-	"net/http"
+	"io/fs"
 
-	"github.com/eryajf/xirang/controller/example"
-	"github.com/eryajf/xirang/controller/system"
-	"github.com/eryajf/xirang/public/tools"
-
-	"github.com/gin-gonic/gin"
+	systemcontroller "github.com/eryajf/xirang/controller/system"
+	"github.com/eryajf/xirang/logic"
+	"github.com/eryajf/xirang/service"
 )
 
-type ControllerGroup struct {
-	SystemControllerGroup  system.ControllerGroup
-	ExampleControllerGroup example.ControllerGroup
+type Group struct {
+	System *systemcontroller.App
+	Logic  *logic.Group
 }
 
-var ControllerGroupApp = new(ControllerGroup)
-
-func Demo(c *gin.Context) {
-	CodeDebug()
-	c.JSON(http.StatusOK, tools.H{"code": 200, "msg": "ok", "data": "pong"})
-}
-
-func CodeDebug() {
+func NewGroup(webFS fs.FS) (*Group, error) {
+	system, err := systemcontroller.New(webFS)
+	if err != nil {
+		return nil, err
+	}
+	services := service.NewGroup(system.Database())
+	return &Group{System: system, Logic: logic.NewGroup(services)}, nil
 }

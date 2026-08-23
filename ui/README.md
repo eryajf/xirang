@@ -1,43 +1,104 @@
-<h1>vue-pure-admin精简版（国际化版本）</h1>
+<img  src="https://www.qiniu.lingchen.kim/github-cover-light6.webp" />
 
-[![license](https://img.shields.io/github/license/pure-admin/vue-pure-admin.svg)](LICENSE)
+<br />
+<h1 align="center">Art Design Pro</h1>
+<p align="center">A backend system template that combines design aesthetics with efficient development, helping you quickly build professional-grade applications</p>
+<div align="center">English | <a href="./README.zh-CN.md">简体中文</a></div>
 
-**中文** | [English](./README.en-US.md)
+<br />
+<div align="center">
 
-## 介绍
+[![license](https://img.shields.io/badge/license-MIT-green.svg)](./LICENSE) [![github stars](https://img.shields.io/github/stars/Daymychen/art-design-pro)](https://github.com/Daymychen/art-design-pro/stargazers) [![github forks](https://img.shields.io/github/forks/Daymychen/art-design-pro)](https://github.com/Daymychen/art-design-pro/network/members)
 
-精简版是基于 [vue-pure-admin](https://github.com/pure-admin/vue-pure-admin) 提炼出的架子，包含主体功能，更适合实际项目开发，打包后的大小在全局引入 [element-plus](https://element-plus.org) 的情况下仍然低于 `2.3MB`，并且会永久同步完整版的代码。开启 `brotli` 压缩和 `cdn` 替换本地库模式后，打包大小低于 `350kb`
+</div>
+<br />
 
-## 版本选择
+## What makes this project special?
 
-当前是国际化版本，如果您需要非国际化版本 [请点击](https://github.com/pure-admin/xirang)
+**Interface Design**: Modern UI design with smooth interactions, focusing on user experience and visual design
 
-## 配套视频
+**Quick Start**: Clean architecture + comprehensive documentation, easy for backend developers to use
 
-[点我查看 UI 设计](https://www.bilibili.com/video/BV17g411T7rq)  
-[点我查看快速开发教程](https://www.bilibili.com/video/BV1kg411v7QT)
+**Rich Components**: Built-in high-quality components for data display, forms, and more to meet different business scenarios
 
-## 配套保姆级文档
+**Smooth Interactions**: Button clicks, theme switching, page transitions, chart animations - experience comparable to commercial products
 
-[点我查看 vue-pure-admin 文档](https://pure-admin.github.io/pure-admin-doc)  
-[点我查看 @pureadmin/utils 文档](https://pure-admin-utils.netlify.app)
+**Efficient Development**: Built-in practical APIs like useTable and ArtForm to significantly improve development efficiency
 
-## 优质服务、软件外包、赞助支持
+**Clean Scripts**: Built-in one-click cleanup script to quickly remove demo data and get a ready-to-develop base project
 
-[点我查看详情](https://pure-admin.github.io/pure-admin-doc/pages/service/)
+## Tech Stack
 
-## 预览
+Development Framework: Vue3, TypeScript, Vite, Element-Plus, Tailwind CSS
 
-[查看预览](https://xirang.netlify.app/#/login)
+Code Standards: Eslint, Prettier, Stylelint, Husky, Lint-staged, cz-git
 
-## 维护者
+## Preview
 
-[xiaoxian521](https://github.com/xiaoxian521)
+<kbd><img src="https://www.qiniu.lingchen.kim/github-c1.webp" alt="Light Theme"/></kbd>
 
-## ⚠️ 注意
+<kbd><img src="https://www.qiniu.lingchen.kim/github-c2.webp" alt="Light Theme"/></kbd>
 
-精简版不接受任何 `issues` 和 `pr`，如果有问题请到完整版 [issues](https://github.com/pure-admin/vue-pure-admin/issues/new/choose) 去提，谢谢！
+<kbd><img src="https://www.qiniu.lingchen.kim/github-c4.webp" alt="Dark Theme"/></kbd>
 
-## 许可证
+<kbd><img src="https://www.qiniu.lingchen.kim/github-c5.webp" alt="Dark Theme"/></kbd>
 
-[MIT © 2020-present, pure-admin](./LICENSE)
+## Quick Access
+
+[Live Demo](https://www.artd.pro) | [Official Documentation](https://www.artd.pro/docs) | [Changelog](./CHANGELOG.en.md)
+
+## Installation & Setup
+
+```bash
+# Install dependencies
+pnpm install
+
+# If pnpm install fails, try using the command below
+pnpm install --ignore-scripts
+
+# Start local development environment
+pnpm dev
+
+# Build for production
+pnpm build
+```
+
+## Clean Version
+
+The project includes a cleanup script to quickly remove demo data and provide developers with a ready-to-develop base project
+
+```bash
+pnpm clean:dev
+```
+
+## Technical Support
+
+QQ Group: <a href="https://qm.qq.com/cgi-bin/qm/qr?k=Gg6yzZLFaNgmRhK0T5Qcjf7-XcAFWWXm&jump_from=webapi&authKey=YpRKVJQyFKYbGTiKw0GJ/YQXnNF+GdXNZC5beQQqnGZTvuLlXoMO7nw5fNXvmVhA">1038930070</a> (Click the link to join the group chat)
+
+## Browser Compatibility
+
+Supports modern mainstream browsers including Chrome, Safari, Firefox, and more.
+
+## Contributing
+
+We sincerely welcome and appreciate the support of every contributor! Whether you have new ideas, feature suggestions, or code optimizations, you can participate in the following ways:
+
+Submit Pull Requests: Share your code and help the project grow.
+
+Create GitHub Issues: Provide bug feedback or new feature suggestions to help us improve together.
+
+Every contribution you make takes this project one step further! Come join our open source community!
+
+## Continuous Optimization & Extension
+
+The project maintains active updates, supports the latest frontend tech stack, is compatible with mainstream frameworks, and ensures long-term stability and extensibility. Community-driven feedback mechanisms allow your needs to be quickly integrated into project iterations.
+
+## Donation
+
+If you feel this project has reduced your development costs and solved problems in your work/life, you can support us through the following ways:
+
+<img src="https://www.qiniu.lingchen.kim/%E7%BB%84%202%402x%202.png" alt="Donation QR Code"/>
+
+## Star History
+
+[![Star History Chart](https://api.star-history.com/svg?repos=Daymychen/art-design-pro&type=Date)](https://www.star-history.com/#Daymychen/art-design-pro&Date)
