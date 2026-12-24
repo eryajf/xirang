@@ -48,11 +48,19 @@ func departmentTree(items []Department) []Department {
 		}
 	}
 	var fill func([]Department) []Department
+	visiting := map[uint]bool{}
 	fill = func(nodes []Department) []Department {
+		result := make([]Department, 0, len(nodes))
 		for i := range nodes {
+			if visiting[nodes[i].ID] {
+				continue
+			}
+			visiting[nodes[i].ID] = true
 			nodes[i].Children = fill(byParent[nodes[i].ID])
+			delete(visiting, nodes[i].ID)
+			result = append(result, nodes[i])
 		}
-		return nodes
+		return result
 	}
 	return fill(roots)
 }
@@ -96,6 +104,10 @@ func (a *App) updateDepartment(c *gin.Context) {
 	}
 	var input departmentInput
 	if !bind(c, &input) {
+		return
+	}
+	if strings.TrimSpace(input.Name) == "" {
+		fail(c, 400, "INVALID_NAME", "department name is required")
 		return
 	}
 	if err := a.validateDepartmentParent(id, input.ParentID); err != nil {
@@ -155,6 +167,9 @@ func (a *App) validateDepartmentParent(id uint, parent *uint) error {
 		if err := a.db.First(&item, *cursor).Error; err != nil {
 			return errors.New("parent department not found")
 		}
+		if item.Status != "ENABLED" {
+			return errors.New("parent department is disabled")
+		}
 		cursor = item.ParentID
 	}
 	return nil
@@ -204,11 +219,19 @@ func menuTree(items []Menu) []Menu {
 		}
 	}
 	var fill func([]Menu) []Menu
+	visiting := map[uint]bool{}
 	fill = func(nodes []Menu) []Menu {
+		result := make([]Menu, 0, len(nodes))
 		for i := range nodes {
+			if visiting[nodes[i].ID] {
+				continue
+			}
+			visiting[nodes[i].ID] = true
 			nodes[i].Children = fill(byParent[nodes[i].ID])
+			delete(visiting, nodes[i].ID)
+			result = append(result, nodes[i])
 		}
-		return nodes
+		return result
 	}
 	return fill(roots)
 }

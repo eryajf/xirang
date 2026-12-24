@@ -156,6 +156,7 @@ func (a *App) transactionAndAudit(meta RouteMeta) gin.HandlerFunc {
 				transactionFinished = true
 				if candidateSnapshot != nil {
 					a.authorizationSnapshot.Store(candidateSnapshot)
+					a.authorizationSnapshotAt.Store(time.Now().UnixNano())
 				}
 			} else {
 				_ = tx.Rollback().Error

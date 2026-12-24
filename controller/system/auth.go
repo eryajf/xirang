@@ -18,6 +18,11 @@ type Identity struct {
 	IsSuper bool
 }
 
+const (
+	loginAttemptWindow  = time.Minute
+	maxLoginAttemptKeys = 10000
+)
+
 func currentIdentity(c *gin.Context) (Identity, bool) {
 	value, ok := c.Get("identity")
 	if !ok {
@@ -85,6 +90,7 @@ func (a *App) authorize(meta RouteMeta) gin.HandlerFunc {
 			fail(c, 403, "FORBIDDEN", "super administrator required")
 			return
 		}
+		a.refreshAuthorizationSnapshot(c)
 		snapshot, _ := a.authorizationSnapshot.Load().(*authorizationSnapshot)
 		if !snapshot.allows(identity.User.ID, meta.Method, meta.Path) {
 			fail(c, 403, "FORBIDDEN", "API permission denied")
@@ -92,6 +98,27 @@ func (a *App) authorize(meta RouteMeta) gin.HandlerFunc {
 		}
 		c.Next()
 	}
+}
+
+// refreshAuthorizationSnapshot provides bounded cross-instance convergence.
+// Transaction commits update the local snapshot immediately; this periodic
+// database refresh also observes changes committed by another process.
+func (a *App) refreshAuthorizationSnapshot(c *gin.Context) {
+	if _, exists := c.Get(transactionContextKey); exists {
+		return
+	}
+	a.authorizationRefreshMu.Lock()
+	defer a.authorizationRefreshMu.Unlock()
+	last := time.Unix(0, a.authorizationSnapshotAt.Load())
+	if time.Since(last) < 5*time.Second {
+		return
+	}
+	snapshot, err := a.buildAuthorizationSnapshot(a.db)
+	if err != nil {
+		return
+	}
+	a.authorizationSnapshot.Store(snapshot)
+	a.authorizationSnapshotAt.Store(time.Now().UnixNano())
 }
 
 func (a *App) requireCSRF(c *gin.Context) bool {
@@ -188,11 +215,22 @@ func (a *App) login(c *gin.Context) {
 	if !bind(c, &input) {
 		return
 	}
+	username := strings.ToLower(strings.TrimSpace(input.Username))
+	if !a.allowLoginAttempt(c.ClientIP(), username) {
+		fail(c, http.StatusTooManyRequests, "LOGIN_RATE_LIMITED", "too many login attempts; try again later")
+		return
+	}
 	var user User
-	if err := a.dbFor(c).Where("username = ?", strings.ToLower(strings.TrimSpace(input.Username))).First(&user).Error; err != nil || !verifyPassword(user.PasswordHash, input.Password) {
+	err := a.dbFor(c).Where("username = ?", username).First(&user).Error
+	valid := err == nil && verifyPassword(user.PasswordHash, input.Password)
+	if err != nil {
+		burnPasswordCheck(input.Password)
+	}
+	if !valid {
 		fail(c, 401, "INVALID_CREDENTIALS", "invalid username or password")
 		return
 	}
+	a.clearLoginAttempts(c.ClientIP(), username)
 	if user.Status != "ENABLED" {
 		fail(c, 403, "USER_DISABLED", "user is disabled")
 		return
@@ -204,6 +242,55 @@ func (a *App) login(c *gin.Context) {
 	}
 	user.PasswordHash = ""
 	ok(c, gin.H{"accessToken": access, "expiresIn": int(accessTTL.Seconds()), "csrfToken": csrf, "user": a.userProfile(user)})
+}
+
+func (a *App) allowLoginAttempt(ip, username string) bool {
+	return a.allowLoginAttemptAt(ip, username, time.Now())
+}
+
+// A bounded cache rejects new keys at capacity rather than evicting active
+// limits, so rotating usernames cannot reset another account's throttle.
+func (a *App) allowLoginAttemptAt(ip, username string, now time.Time) bool {
+	if len(username) > 64 {
+		return false
+	}
+	key := ip + "|" + username
+	a.loginRateMu.Lock()
+	defer a.loginRateMu.Unlock()
+	if a.loginAttempts == nil {
+		a.loginAttempts = make(map[string][]time.Time)
+	}
+	cutoff := now.Add(-loginAttemptWindow)
+	if a.loginAttemptsCleanedAt.IsZero() || now.Sub(a.loginAttemptsCleanedAt) >= loginAttemptWindow {
+		for candidate, recorded := range a.loginAttempts {
+			if len(recorded) == 0 || !recorded[len(recorded)-1].After(cutoff) {
+				delete(a.loginAttempts, candidate)
+			}
+		}
+		a.loginAttemptsCleanedAt = now
+	}
+	attempts, exists := a.loginAttempts[key]
+	if !exists && len(a.loginAttempts) >= maxLoginAttemptKeys {
+		return false
+	}
+	active := attempts[:0]
+	for _, at := range attempts {
+		if at.After(cutoff) {
+			active = append(active, at)
+		}
+	}
+	if len(active) >= 10 {
+		a.loginAttempts[key] = active
+		return false
+	}
+	a.loginAttempts[key] = append(active, now)
+	return true
+}
+
+func (a *App) clearLoginAttempts(ip, username string) {
+	a.loginRateMu.Lock()
+	delete(a.loginAttempts, ip+"|"+username)
+	a.loginRateMu.Unlock()
 }
 
 func (a *App) refresh(c *gin.Context) {

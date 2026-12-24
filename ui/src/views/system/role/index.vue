@@ -23,6 +23,11 @@
         <ElTableColumn prop="name" label="角色名称" min-width="140" />
         <ElTableColumn prop="code" label="角色编码" min-width="150" />
         <ElTableColumn prop="description" label="描述" min-width="180" />
+        <ElTableColumn label="数据范围" min-width="140">
+          <template #default="{ row }">
+            {{ dataScopeLabel(row.dataScope) }}
+          </template>
+        </ElTableColumn>
         <ElTableColumn label="状态" width="90">
           <template #default="{ row }">
             <ElTag :type="row.status === 'ENABLED' ? 'success' : 'info'">
@@ -89,6 +94,14 @@
             <ElRadio value="ENABLED">启用</ElRadio>
             <ElRadio value="DISABLED">停用</ElRadio>
           </ElRadioGroup>
+        </ElFormItem>
+        <ElFormItem label="数据范围">
+          <ElSelect v-model="form.dataScope">
+            <ElOption label="全部数据" value="ALL" />
+            <ElOption label="本部门及子部门" value="DEPARTMENT_AND_CHILDREN" />
+            <ElOption label="仅本部门" value="DEPARTMENT" />
+            <ElOption label="仅本人" value="SELF" />
+          </ElSelect>
         </ElFormItem>
       </ElForm>
       <template #footer>
@@ -217,12 +230,22 @@
   const menuTreeRef = ref()
   const apiTableRef = ref()
   const activeTab = ref('menu')
+  const dataScopeText: Record<RoleItem['dataScope'], string> = {
+    ALL: '全部数据',
+    DEPARTMENT_AND_CHILDREN: '本部门及子部门',
+    DEPARTMENT: '仅本部门',
+    SELF: '仅本人'
+  }
+  function dataScopeLabel(value: unknown) {
+    return dataScopeText[value as RoleItem['dataScope']] || String(value || '')
+  }
   const emptyForm = () => ({
     id: 0,
     name: '',
     code: '',
     description: '',
-    status: 'ENABLED'
+    status: 'ENABLED',
+    dataScope: 'ALL' as RoleItem['dataScope']
   })
   const form = reactive(emptyForm())
   const assignableApis = computed(() =>

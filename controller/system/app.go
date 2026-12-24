@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/eryajf/xirang/middleware"
+	"github.com/eryajf/xirang/modules"
 	"github.com/eryajf/xirang/public/common"
 	authroutes "github.com/eryajf/xirang/routes/auth"
 	systemroutes "github.com/eryajf/xirang/routes/system"
@@ -33,17 +34,25 @@ const (
 type RouteMeta = common.RouteMeta
 
 type App struct {
-	cfg                   Config
-	db                    *gorm.DB
-	engine                *gin.Engine
-	routes                []RouteMeta
-	webFS                 fs.FS
-	components            map[string]string
-	componentManifestHash string
-	registrationRateMu    sync.Mutex
-	registrationAttempts  map[string][]time.Time
-	authorizationMu       sync.RWMutex
-	authorizationSnapshot atomic.Value
+	cfg                     Config
+	db                      *gorm.DB
+	engine                  *gin.Engine
+	routes                  []RouteMeta
+	webFS                   fs.FS
+	components              map[string]string
+	componentManifestHash   string
+	registrationRateMu      sync.Mutex
+	registrationAttempts    map[string][]time.Time
+	loginRateMu             sync.Mutex
+	loginAttempts           map[string][]time.Time
+	loginAttemptsCleanedAt  time.Time
+	authorizationMu         sync.RWMutex
+	authorizationRefreshMu  sync.Mutex
+	authorizationSnapshot   atomic.Value
+	authorizationSnapshotAt atomic.Int64
+	startedAt               time.Time
+	requestCount            atomic.Uint64
+	requestDurationNanos    atomic.Uint64
 }
 
 func New(webFS fs.FS) (*App, error) {
@@ -64,6 +73,9 @@ func New(webFS fs.FS) (*App, error) {
 	if err := os.MkdirAll(cfg.UploadDir, 0o750); err != nil {
 		return nil, err
 	}
+	if err := os.MkdirAll(cfg.BusinessFileDir, 0o750); err != nil {
+		return nil, err
+	}
 	if err := cleanupStaleBrandAssets(db, cfg.UploadDir, time.Now().UTC().Add(-24*time.Hour)); err != nil {
 		return nil, fmt.Errorf("cleanup stale brand assets: %w", err)
 	}
@@ -76,7 +88,7 @@ func New(webFS fs.FS) (*App, error) {
 	if err := engine.SetTrustedProxies(cfg.TrustedProxies); err != nil {
 		return nil, fmt.Errorf("configure trusted proxies: %w", err)
 	}
-	a := &App{cfg: cfg, db: db, engine: engine, webFS: webFS, components: components, componentManifestHash: manifestHash, registrationAttempts: map[string][]time.Time{}}
+	a := &App{cfg: cfg, db: db, engine: engine, webFS: webFS, components: components, componentManifestHash: manifestHash, registrationAttempts: map[string][]time.Time{}, loginAttempts: map[string][]time.Time{}, startedAt: time.Now().UTC()}
 	if err := a.validateStoredMenuComponents(); err != nil {
 		return nil, err
 	}
@@ -87,11 +99,17 @@ func New(webFS fs.FS) (*App, error) {
 	if err := a.seedCoreAPIResources(); err != nil {
 		return nil, err
 	}
+	if cfg.DemoData {
+		if err := seedDemoAPIPermissions(a.db); err != nil {
+			return nil, fmt.Errorf("seed demo API permissions: %w", err)
+		}
+	}
 	snapshot, err := a.buildAuthorizationSnapshot(a.db)
 	if err != nil {
 		return nil, fmt.Errorf("build authorization snapshot: %w", err)
 	}
 	a.authorizationSnapshot.Store(snapshot)
+	a.authorizationSnapshotAt.Store(time.Now().UnixNano())
 	return a, nil
 }
 
@@ -125,9 +143,15 @@ func (a *App) Close() error {
 
 func (a *App) setup() {
 	a.engine.HandleMethodNotAllowed = true
-	a.engine.Use(gin.Recovery(), middleware.RequestID(), middleware.CORS(a.cfg.AllowedOrigins), a.unclassifiedAPIGate())
+	a.engine.Use(gin.Recovery(), middleware.RequestID(), middleware.CORS(a.cfg.AllowedOrigins), a.collectMetrics(), a.unclassifiedAPIGate())
 	a.engine.GET("/healthz", a.health)
 	a.engine.GET("/readyz", a.ready)
+	if a.cfg.ExposeOpenAPI {
+		a.engine.GET("/openapi.json", a.openAPI)
+	}
+	if a.cfg.ExposeMetrics {
+		a.engine.GET("/metrics", a.metrics)
+	}
 	a.registerRoutes()
 	a.engine.StaticFS("/uploads/branding", http.Dir(a.cfg.UploadDir))
 	a.setupStaticFallback()
@@ -177,7 +201,12 @@ func (a *App) registerRoutes() {
 		"api.list": a.listAPIResources, "api.read": a.getAPIResource, "api.update": a.updateAPIResource, "api.runtime": a.runtimeAPIs, "api.reconcile.preview": a.reconcilePreview, "api.reconcile": a.reconcileAPIs,
 		"audit.list": a.listLogs, "audit.read": a.getLog, "audit.purge": a.purgeLogs,
 		"settings.read": a.getSettings, "settings.update": a.updateSettings, "settings.asset.upload": a.uploadAsset,
+		"file.list": a.listFiles, "file.upload": a.uploadFile, "file.download": a.downloadFile,
+		"dictionary.type.list": a.listDictionaryTypes, "dictionary.type.create": a.createDictionaryType, "dictionary.type.update": a.updateDictionaryType, "dictionary.type.delete": a.deleteDictionaryType,
+		"dictionary.item.list": a.listDictionaryItems, "dictionary.item.create": a.createDictionaryItem, "dictionary.item.update": a.updateDictionaryItem, "dictionary.item.delete": a.deleteDictionaryItem,
+		"dictionary.read": a.getDictionaryByCode,
 	})
+	modules.RegisterAll(a)
 }
 
 func normalizePath(value string) string {
@@ -241,13 +270,35 @@ func (a *App) seedCoreAPIResources() error {
 	if err := a.db.Model(&APIResource{}).Count(&count).Error; err != nil {
 		return err
 	}
-	if count != 0 {
-		return nil
-	}
 	return a.db.Transaction(func(tx *gorm.DB) error {
 		for _, route := range a.routes {
 			resource := routeResource(route)
-			resource.Lifecycle = "ACTIVE"
+			var existing APIResource
+			if err := tx.Where("method = ? AND path = ?", resource.Method, resource.Path).First(&existing).Error; err == nil {
+				continue
+			} else if !errors.Is(err, gorm.ErrRecordNotFound) {
+				return err
+			}
+			// A stable code identifies the same operation after a route move.
+			// Keep its identity, metadata and grants, but require review again.
+			if err := tx.Where("code = ?", resource.Code).First(&existing).Error; err == nil {
+				if err := tx.Model(&existing).Updates(map[string]any{
+					"method": resource.Method, "path": resource.Path,
+					"access_type": resource.AccessType, "handler": resource.Handler,
+					"fingerprint": resource.Fingerprint, "lifecycle": "PENDING_REVIEW",
+				}).Error; err != nil {
+					return err
+				}
+				continue
+			} else if !errors.Is(err, gorm.ErrRecordNotFound) {
+				return err
+			}
+			// A brand-new database is immediately usable; later routes require
+			// explicit review so startup never silently grants new permissions.
+			resource.Lifecycle = "PENDING_REVIEW"
+			if count == 0 {
+				resource.Lifecycle = "ACTIVE"
+			}
 			if err := tx.Create(&resource).Error; err != nil {
 				return err
 			}

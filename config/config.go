@@ -10,19 +10,23 @@ import (
 )
 
 type Config struct {
-	Mode           string
-	Port           int
-	DatabaseDriver string
-	DatabaseSource string
-	JWTSecret      string
-	Issuer         string
-	Audience       string
-	AdminPassword  string
-	UploadDir      string
-	SecureCookies  bool
-	AllowedOrigins []string
-	TrustedProxies []string
-	ReferenceMenus bool
+	Mode            string
+	Port            int
+	DatabaseDriver  string
+	DatabaseSource  string
+	JWTSecret       string
+	Issuer          string
+	Audience        string
+	AdminPassword   string
+	UploadDir       string
+	BusinessFileDir string
+	SecureCookies   bool
+	AllowedOrigins  []string
+	TrustedProxies  []string
+	ReferenceMenus  bool
+	DemoData        bool
+	ExposeMetrics   bool
+	ExposeOpenAPI   bool
 }
 
 func Load() (Config, error) {
@@ -36,10 +40,14 @@ func Load() (Config, error) {
 		DatabaseSource: env("DATABASE_SOURCE", "data/xirang-v1.db"),
 		JWTSecret:      env("JWT_KEY", "development-only-change-this-key-32b"),
 		Issuer:         env("JWT_ISSUER", "xirang"), Audience: env("JWT_AUDIENCE", "xirang-admin"),
-		AdminPassword:  env("INITIAL_ADMIN_PASSWORD", "Admin@123456"),
-		UploadDir:      env("UPLOAD_DIR", "data/uploads/branding"),
-		SecureCookies:  envBool("COOKIE_SECURE", false),
-		ReferenceMenus: envBool("ENABLE_REFERENCE_MENUS", true),
+		AdminPassword:   env("INITIAL_ADMIN_PASSWORD", "Admin@123456"),
+		UploadDir:       env("UPLOAD_DIR", "data/uploads/branding"),
+		BusinessFileDir: env("BUSINESS_FILE_DIR", "data/uploads/files"),
+		SecureCookies:   envBool("COOKIE_SECURE", false),
+		ReferenceMenus:  envBool("ENABLE_REFERENCE_MENUS", true),
+		DemoData:        envBool("ENABLE_DEMO_DATA", env("SYSTEM_MODE", "debug") != "release"),
+		ExposeMetrics:   envBool("EXPOSE_METRICS", env("SYSTEM_MODE", "debug") != "release"),
+		ExposeOpenAPI:   envBool("EXPOSE_OPENAPI", env("SYSTEM_MODE", "debug") != "release"),
 	}
 	for _, origin := range strings.Split(env("ALLOWED_ORIGINS", "http://localhost:3006,http://127.0.0.1:3006,http://localhost:5173,http://127.0.0.1:5173"), ",") {
 		if origin = strings.TrimSpace(origin); origin != "" {

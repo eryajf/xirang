@@ -65,6 +65,13 @@ func verifyPassword(encoded, password string) bool {
 	return subtle.ConstantTimeCompare(got, want) == 1
 }
 
+// burnPasswordCheck keeps the unknown-user login path close to the cost of a
+// real Argon2 verification, avoiding a username timing oracle.
+func burnPasswordCheck(password string) {
+	salt := []byte("xirang-login-salt")
+	_ = argon2.IDKey([]byte(password), salt, argonTime, argonMemory, argonThreads, 32)
+}
+
 func randomToken(bytes int) (string, error) {
 	value := make([]byte, bytes)
 	if _, err := rand.Read(value); err != nil {

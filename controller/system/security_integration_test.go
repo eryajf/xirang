@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
 )
@@ -79,6 +80,23 @@ func TestPasswordChangeRevokesExistingSessions(t *testing.T) {
 	loginAs(t, app, "admin", "UpdatedAdmin@123456")
 }
 
+func TestLoginRateLimitBlocksRepeatedCredentialAttempts(t *testing.T) {
+	app := newTestApp(t)
+	key := "192.0.2.1|admin"
+	app.loginAttempts[key] = make([]time.Time, 10)
+	for i := range app.loginAttempts[key] {
+		app.loginAttempts[key][i] = time.Now()
+	}
+	request := httptest.NewRequest(http.MethodPost, "/api/v1/auth/login", performBody(map[string]string{"username": "admin", "password": "wrong-password"}))
+	request.Header.Set("Content-Type", "application/json")
+	request.RemoteAddr = "192.0.2.1:1234"
+	response := httptest.NewRecorder()
+	app.Handler().ServeHTTP(response, request)
+	if response.Code != http.StatusTooManyRequests {
+		t.Fatalf("login rate limit returned %d %s", response.Code, response.Body.String())
+	}
+}
+
 func TestUserCenterRouteIsAvailableWithoutSystemMenuPermission(t *testing.T) {
 	app := newTestApp(t)
 	role := Role{Code: "plain_user", Name: "Plain User", Status: "ENABLED", MenuPermissionVersion: 1, APIPermissionVersion: 1}
@@ -112,12 +130,12 @@ func TestAuditFailureRollsBackSuccessfulBusinessWrite(t *testing.T) {
 	if err := app.db.Exec("CREATE TRIGGER reject_audit BEFORE INSERT ON operation_logs BEGIN SELECT RAISE(FAIL, 'audit unavailable'); END").Error; err != nil {
 		t.Fatal(err)
 	}
-	response := authenticatedRequest(app, http.MethodPost, "/api/v1/departments", map[string]any{"name": "Finance", "code": "finance", "status": "ENABLED"}, login)
+	response := authenticatedRequest(app, http.MethodPost, "/api/v1/departments", map[string]any{"name": "Audit Finance", "code": "audit-finance", "status": "ENABLED"}, login)
 	if response.Code != 500 {
 		t.Fatalf("status=%d body=%s", response.Code, response.Body.String())
 	}
 	var count int64
-	app.db.Model(&Department{}).Where("code = ?", "finance").Count(&count)
+	app.db.Model(&Department{}).Where("code = ?", "audit-finance").Count(&count)
 	if count != 0 {
 		t.Fatalf("business write committed without audit: count=%d", count)
 	}
@@ -229,6 +247,126 @@ func TestCreateUserCannotAssignRolesInlineWithoutPermission(t *testing.T) {
 	}
 	if count != 0 {
 		t.Fatalf("user was created despite forbidden inline role assignment: count=%d", count)
+	}
+}
+
+func TestUserResourceOperationsRespectDataScope(t *testing.T) {
+	app := newTestApp(t)
+	hash, _ := hashPassword("ScopedManager@123")
+	role := Role{Code: "scoped_manager", Name: "Scoped Manager", Status: "ENABLED", DataScope: "SELF", MenuPermissionVersion: 1, APIPermissionVersion: 1}
+	if err := app.db.Create(&role).Error; err != nil {
+		t.Fatal(err)
+	}
+	manager := User{Username: "scoped-manager", Nickname: "Scoped Manager", PasswordHash: hash, Status: "ENABLED", AuthVersion: 1}
+	target := User{Username: "scoped-target", Nickname: "Scoped Target", PasswordHash: hash, Status: "ENABLED", AuthVersion: 1}
+	if err := app.db.Create(&manager).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := app.db.Create(&target).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := app.db.Create(&UserRole{UserID: manager.ID, RoleID: role.ID}).Error; err != nil {
+		t.Fatal(err)
+	}
+	for _, code := range []string{"user.read", "user.update"} {
+		var resource APIResource
+		if err := app.db.Where("code = ?", code).First(&resource).Error; err != nil {
+			t.Fatal(err)
+		}
+		if err := app.db.Create(&RoleAPIResource{RoleID: role.ID, APIResourceID: resource.ID}).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	snapshot, err := app.buildAuthorizationSnapshot(app.db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	app.authorizationSnapshot.Store(snapshot)
+	login := loginAs(t, app, "scoped-manager", "ScopedManager@123")
+	response := authenticatedRequest(app, http.MethodGet, fmt.Sprintf("/api/v1/users/%d", target.ID), nil, login)
+	if response.Code != http.StatusNotFound {
+		t.Fatalf("out-of-scope user detail returned %d %s", response.Code, response.Body.String())
+	}
+	response = authenticatedRequest(app, http.MethodPut, fmt.Sprintf("/api/v1/users/%d", target.ID), map[string]any{"displayName": "changed", "status": "ENABLED"}, login)
+	if response.Code != http.StatusNotFound {
+		t.Fatalf("out-of-scope user update returned %d %s", response.Code, response.Body.String())
+	}
+}
+
+func TestNonSuperCannotChangeRolePermissions(t *testing.T) {
+	app := newTestApp(t)
+	hash, _ := hashPassword("PermissionManager@123")
+	role := Role{Code: "permission_manager", Name: "Permission Manager", Status: "ENABLED", DataScope: "ALL", MenuPermissionVersion: 1, APIPermissionVersion: 1}
+	if err := app.db.Create(&role).Error; err != nil {
+		t.Fatal(err)
+	}
+	user := User{Username: "permission-manager", Nickname: "Permission Manager", PasswordHash: hash, Status: "ENABLED", AuthVersion: 1}
+	if err := app.db.Create(&user).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := app.db.Create(&UserRole{UserID: user.ID, RoleID: role.ID}).Error; err != nil {
+		t.Fatal(err)
+	}
+	var resource APIResource
+	if err := app.db.Where("code = ?", "role.permissions.api").First(&resource).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := app.db.Create(&RoleAPIResource{RoleID: role.ID, APIResourceID: resource.ID}).Error; err != nil {
+		t.Fatal(err)
+	}
+	snapshot, err := app.buildAuthorizationSnapshot(app.db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	app.authorizationSnapshot.Store(snapshot)
+	login := loginAs(t, app, "permission-manager", "PermissionManager@123")
+	response := authenticatedRequest(app, http.MethodPut, fmt.Sprintf("/api/v1/roles/%d/api-permissions", role.ID), map[string]any{"apiResourceIds": []uint{}}, login)
+	if response.Code != http.StatusForbidden {
+		t.Fatalf("non-super role permission change returned %d %s", response.Code, response.Body.String())
+	}
+}
+
+func TestNonSuperCannotAssignBroaderRoleToSelf(t *testing.T) {
+	app := newTestApp(t)
+	hash, _ := hashPassword("RoleAssigner@123")
+	assignerRole := Role{Code: "role_assigner", Name: "Role Assigner", Status: "ENABLED", DataScope: "SELF", MenuPermissionVersion: 1, APIPermissionVersion: 1}
+	elevatedRole := Role{Code: "elevated_role", Name: "Elevated Role", Status: "ENABLED", DataScope: "ALL", MenuPermissionVersion: 1, APIPermissionVersion: 1}
+	if err := app.db.Create(&assignerRole).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := app.db.Create(&elevatedRole).Error; err != nil {
+		t.Fatal(err)
+	}
+	user := User{Username: "role-assigner", Nickname: "Role Assigner", PasswordHash: hash, Status: "ENABLED", AuthVersion: 1}
+	if err := app.db.Create(&user).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := app.db.Create(&UserRole{UserID: user.ID, RoleID: assignerRole.ID}).Error; err != nil {
+		t.Fatal(err)
+	}
+	var resource APIResource
+	if err := app.db.Where("code = ?", "user.roles").First(&resource).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := app.db.Create(&RoleAPIResource{RoleID: assignerRole.ID, APIResourceID: resource.ID}).Error; err != nil {
+		t.Fatal(err)
+	}
+	resource = APIResource{}
+	if err := app.db.Where("code = ?", "user.delete").First(&resource).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := app.db.Create(&RoleAPIResource{RoleID: elevatedRole.ID, APIResourceID: resource.ID}).Error; err != nil {
+		t.Fatal(err)
+	}
+	snapshot, err := app.buildAuthorizationSnapshot(app.db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	app.authorizationSnapshot.Store(snapshot)
+	login := loginAs(t, app, "role-assigner", "RoleAssigner@123")
+	response := authenticatedRequest(app, http.MethodPut, fmt.Sprintf("/api/v1/users/%d/roles", user.ID), map[string]any{"roleIds": []uint{assignerRole.ID, elevatedRole.ID}}, login)
+	if response.Code != http.StatusForbidden {
+		t.Fatalf("broader role assignment returned %d %s", response.Code, response.Body.String())
 	}
 }
 

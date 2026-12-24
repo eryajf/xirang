@@ -24,13 +24,15 @@ type User struct {
 }
 type Role struct {
 	global.BaseModel
-	Code                  string `json:"code" gorm:"size:64;uniqueIndex;not null"`
-	Name                  string `json:"name" gorm:"size:64;not null"`
-	Description           string `json:"description" gorm:"size:512"`
-	Status                string `json:"status" gorm:"size:16;index;not null;check:chk_roles_status,status IN ('ENABLED','DISABLED')"`
-	IsSystem              bool   `json:"isSystem" gorm:"not null;default:false"`
-	MenuPermissionVersion uint64 `json:"menuPermissionVersion" gorm:"not null;default:1"`
-	APIPermissionVersion  uint64 `json:"apiPermissionVersion" gorm:"not null;default:1"`
+	Code                   string `json:"code" gorm:"size:64;uniqueIndex;not null"`
+	Name                   string `json:"name" gorm:"size:64;not null"`
+	Description            string `json:"description" gorm:"size:512"`
+	Status                 string `json:"status" gorm:"size:16;index;not null;check:chk_roles_status,status IN ('ENABLED','DISABLED')"`
+	DataScope              string `json:"dataScope" gorm:"size:32;not null;default:ALL;check:chk_roles_data_scope,data_scope IN ('ALL','DEPARTMENT_AND_CHILDREN','DEPARTMENT','SELF')"`
+	IsSystem               bool   `json:"isSystem" gorm:"not null;default:false"`
+	DemoPermissionsPending bool   `json:"-" gorm:"not null;default:false"`
+	MenuPermissionVersion  uint64 `json:"menuPermissionVersion" gorm:"not null;default:1"`
+	APIPermissionVersion   uint64 `json:"apiPermissionVersion" gorm:"not null;default:1"`
 }
 type UserRole struct {
 	UserID uint `gorm:"primaryKey"`
@@ -165,4 +167,26 @@ type SystemAsset struct {
 	URL          string `json:"url" gorm:"size:512;not null"`
 	UploadedBy   uint   `json:"uploadedBy"`
 	Uploader     User   `json:"-" gorm:"foreignKey:UploadedBy;constraint:OnUpdate:CASCADE,OnDelete:RESTRICT;"`
+}
+
+// DictionaryType and DictionaryItem provide a small, application-neutral
+// option registry. Business modules can depend on the read API without adding
+// their own lookup tables for every status or category field.
+type DictionaryType struct {
+	global.BaseModel
+	Code        string `json:"code" gorm:"size:64;uniqueIndex;not null"`
+	Name        string `json:"name" gorm:"size:64;not null"`
+	Description string `json:"description" gorm:"size:512"`
+	Status      string `json:"status" gorm:"size:16;index;not null;check:chk_dictionary_types_status,status IN ('ENABLED','DISABLED')"`
+}
+
+type DictionaryItem struct {
+	global.BaseModel
+	TypeID      uint           `json:"typeId" gorm:"uniqueIndex:idx_dictionary_item_value;not null"`
+	Type        DictionaryType `json:"-" gorm:"constraint:OnUpdate:CASCADE,OnDelete:RESTRICT;"`
+	Label       string         `json:"label" gorm:"size:64;not null"`
+	Value       string         `json:"value" gorm:"size:128;uniqueIndex:idx_dictionary_item_value;not null"`
+	Description string         `json:"description" gorm:"size:512"`
+	Sort        int            `json:"sort" gorm:"not null;default:0"`
+	Status      string         `json:"status" gorm:"size:16;index;not null;check:chk_dictionary_items_status,status IN ('ENABLED','DISABLED')"`
 }

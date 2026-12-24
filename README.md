@@ -16,7 +16,7 @@ XiRang 是一个可直接用于新项目的前后端一体化后台管理模板�
 
 ## 环境要求
 
-- Go 1.24+
+- Go 1.27.5+
 - Node.js 20.19+，推荐 Node.js 22 LTS
 - pnpm 8.8+
 
@@ -61,10 +61,14 @@ make dev
 | `JWT_KEY` | 仅开发默认值 | 至少 32 字节 |
 | `INITIAL_ADMIN_PASSWORD` | 仅开发默认值 | 12–128 个字符 |
 | `ENABLE_REFERENCE_MENUS` | `true`（本地） | 设为 `false` 可一键隐藏仪表盘、模板、组件和功能示例菜单；源码保留 |
+| `ENABLE_DEMO_DATA` | debug/test 开启，release 关闭 | 初始化演示部门、角色、禁用用户和字典；幂等补齐，不删除现有数据 |
 | `TRUSTED_PROXIES` | 空 | 受信任反向代理的 IP/CIDR，多个值以逗号分隔；默认不信任转发头 |
 | `UPLOAD_DIR` | `data/uploads/branding` | 品牌图片目录 |
+| `BUSINESS_FILE_DIR` | `data/uploads/files` | 受鉴权保护的业务文件目录 |
 | `COOKIE_SECURE` | `false` | 生产必须为 `true` |
 | `ALLOWED_ORIGINS` | localhost/127.0.0.1 本地前端地址 | 精确 Origin 白名单，逗号分隔 |
+| `EXPOSE_METRICS` | debug 开启，release 关闭 | 是否暴露 Prometheus 指标端点；生产应放在受信任网络后 |
+| `EXPOSE_OPENAPI` | debug 开启，release 关闭 | 是否暴露 OpenAPI 文档端点；生产按需开启 |
 
 ## 构建与验证
 
@@ -93,6 +97,8 @@ ENABLE_REFERENCE_MENUS=false make preview
 ```
 
 容器镜像默认关闭示例菜单；本地 `make preview` 默认开启，也可按上例覆盖。
+
+开发和测试环境默认会创建演示租户数据，包括部门、演示角色、18 个禁用用户和常用字典。演示用户不可登录，重复启动只补齐缺失记录；正式环境默认关闭，可通过 `ENABLE_DEMO_DATA=false` 明确保持关闭。
 
 ## 健康检查
 

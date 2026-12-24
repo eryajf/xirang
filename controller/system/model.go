@@ -23,4 +23,6 @@ type RefreshSession = authmodel.RefreshSession
 type OperationLog = systemmodel.OperationLog
 type SystemSetting = systemmodel.SystemSetting
 type SystemAsset = systemmodel.SystemAsset
+type DictionaryType = systemmodel.DictionaryType
+type DictionaryItem = systemmodel.DictionaryItem
 type SchemaMigration = migration.SchemaMigration

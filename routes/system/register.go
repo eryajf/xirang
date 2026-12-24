@@ -16,6 +16,7 @@ func Register(r Registrar, handlers map[string]gin.HandlerFunc) {
 		r.Register(common.RouteMeta{Method: method, Path: path, Code: code, Name: name, Group: group, AccessType: access}, handlers[code])
 	}
 	register(http.MethodGet, "/api/v1/public/system-settings", "public.settings.read", "读取公开系统设置", "系统设置", common.AccessPublic)
+	register(http.MethodGet, "/api/v1/dictionaries/:code", "dictionary.read", "读取启用字典", "字典", common.AccessAuthenticated)
 	register(http.MethodGet, "/api/v1/users", "user.list", "用户列表", "用户管理", common.AccessPermissioned)
 	register(http.MethodPost, "/api/v1/users", "user.create", "创建用户", "用户管理", common.AccessPermissioned)
 	register(http.MethodGet, "/api/v1/users/:id", "user.read", "用户详情", "用户管理", common.AccessPermissioned)
@@ -55,4 +56,15 @@ func Register(r Registrar, handlers map[string]gin.HandlerFunc) {
 	register(http.MethodGet, "/api/v1/system/settings", "settings.read", "系统设置详情", "系统设置", common.AccessPermissioned)
 	register(http.MethodPut, "/api/v1/system/settings", "settings.update", "更新系统设置", "系统设置", common.AccessPermissioned)
 	register(http.MethodPost, "/api/v1/system/settings/assets", "settings.asset.upload", "上传品牌资源", "系统设置", common.AccessPermissioned)
+	register(http.MethodGet, "/api/v1/files", "file.list", "文件列表", "文件服务", common.AccessPermissioned)
+	register(http.MethodPost, "/api/v1/files", "file.upload", "上传文件", "文件服务", common.AccessPermissioned)
+	register(http.MethodGet, "/api/v1/files/:id/download", "file.download", "下载文件", "文件服务", common.AccessPermissioned)
+	register(http.MethodGet, "/api/v1/dictionary-types", "dictionary.type.list", "字典类型列表", "字典管理", common.AccessPermissioned)
+	register(http.MethodPost, "/api/v1/dictionary-types", "dictionary.type.create", "创建字典类型", "字典管理", common.AccessPermissioned)
+	register(http.MethodPut, "/api/v1/dictionary-types/:id", "dictionary.type.update", "更新字典类型", "字典管理", common.AccessPermissioned)
+	register(http.MethodDelete, "/api/v1/dictionary-types/:id", "dictionary.type.delete", "删除字典类型", "字典管理", common.AccessPermissioned)
+	register(http.MethodGet, "/api/v1/dictionary-types/:id/items", "dictionary.item.list", "字典项列表", "字典管理", common.AccessPermissioned)
+	register(http.MethodPost, "/api/v1/dictionary-types/:id/items", "dictionary.item.create", "创建字典项", "字典管理", common.AccessPermissioned)
+	register(http.MethodPut, "/api/v1/dictionary-items/:id", "dictionary.item.update", "更新字典项", "字典管理", common.AccessPermissioned)
+	register(http.MethodDelete, "/api/v1/dictionary-items/:id", "dictionary.item.delete", "删除字典项", "字典管理", common.AccessPermissioned)
 }

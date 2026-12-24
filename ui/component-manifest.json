@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "hash": "df79371e184dcacbbd90672bb451a94ae8a02536ca4abfc0966c3637921299bc",
+  "hash": "7b7f0ff3432463f4a60ffa5b0da5e67a50924613a15686d894e682499c85ea38",
   "components": {
     "/article/comment": "src/views/article/comment/index.vue",
     "/article/detail": "src/views/article/detail/index.vue",
@@ -61,6 +61,7 @@
     "/safeguard/server": "src/views/safeguard/server/index.vue",
     "/system/api-resource": "src/views/system/api-resource/index.vue",
     "/system/department": "src/views/system/department/index.vue",
+    "/system/dictionary": "src/views/system/dictionary/index.vue",
     "/system/menu": "src/views/system/menu/index.vue",
     "/system/menu/modules/menu-dialog": "src/views/system/menu/modules/menu-dialog.vue",
     "/system/nested/menu1": "src/views/system/nested/menu1/index.vue",

@@ -67,6 +67,7 @@ func newTestApp(t *testing.T) *App {
 		"/system/role":                         "src/views/system/role/index.vue",
 		"/system/menu":                         "src/views/system/menu/index.vue",
 		"/system/department":                   "src/views/system/department/index.vue",
+		"/system/dictionary":                   "src/views/system/dictionary/index.vue",
 		"/system/api-resource":                 "src/views/system/api-resource/index.vue",
 		"/system/operation-log":                "src/views/system/operation-log/index.vue",
 		"/system/settings":                     "src/views/system/settings/index.vue",
@@ -129,6 +130,32 @@ func TestAuthenticationAndRoutesSmoke(t *testing.T) {
 	var activeAPIs int64
 	if err := app.db.Model(&APIResource{}).Where("lifecycle = ?", "ACTIVE").Count(&activeAPIs).Error; err != nil || activeAPIs == 0 {
 		t.Fatalf("seeded ACTIVE API count = %d, err = %v", activeAPIs, err)
+	}
+	var demoUsers, demoRoles, demoDictionaries int64
+	if err := app.db.Model(&User{}).Where("username LIKE ?", "demo_%").Count(&demoUsers).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := app.db.Model(&Role{}).Where("code IN ?", []string{"demo_viewer", "demo_operator"}).Count(&demoRoles).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := app.db.Model(&DictionaryType{}).Where("code IN ?", []string{"user_status", "user_gender", "user_type"}).Count(&demoDictionaries).Error; err != nil {
+		t.Fatal(err)
+	}
+	if demoUsers != 18 || demoRoles != 2 || demoDictionaries != 3 {
+		t.Fatalf("demo seed counts users=%d roles=%d dictionaries=%d", demoUsers, demoRoles, demoDictionaries)
+	}
+}
+
+func TestDemoDataCanBeDisabled(t *testing.T) {
+	t.Setenv("ENABLE_DEMO_DATA", "false")
+	app := newTestApp(t)
+	defer app.Close()
+	var count int64
+	if err := app.db.Model(&User{}).Where("username LIKE ?", "demo_%").Count(&count).Error; err != nil {
+		t.Fatal(err)
+	}
+	if count != 0 {
+		t.Fatalf("demo users seeded while disabled: %d", count)
 	}
 }
 
@@ -206,8 +233,8 @@ func TestNewCanStartTwiceAgainstTheSameSQLiteDatabase(t *testing.T) {
 	if err := second.db.Model(&SchemaMigration{}).Count(&migrationCount).Error; err != nil {
 		t.Fatal(err)
 	}
-	if migrationCount != 7 {
-		t.Fatalf("schema migration count = %d, want 7", migrationCount)
+	if migrationCount != 10 {
+		t.Fatalf("schema migration count = %d, want 10", migrationCount)
 	}
 	if err := second.db.Model(&User{}).Where("username = ?", "admin").Count(&adminCount).Error; err != nil {
 		t.Fatal(err)

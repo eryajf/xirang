@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/eryajf/xirang/public/authz"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 )
@@ -27,6 +28,16 @@ type userInput struct {
 func (a *App) listUsers(c *gin.Context) {
 	current, size := pagination(c)
 	query := a.dbFor(c).Model(&User{})
+	identity, _ := currentIdentity(c)
+	roleScopes := make([]string, 0, len(identity.Roles))
+	for _, role := range identity.Roles {
+		roleScopes = append(roleScopes, role.DataScope)
+	}
+	query, err := authz.Apply(query, authz.Subject{UserID: identity.User.ID, DepartmentID: identity.User.DepartmentID, IsSuper: identity.IsSuper, RoleScopes: roleScopes}, "users.department_id", "users.id")
+	if err != nil {
+		fail(c, 500, "DATA_SCOPE_FAILED", "apply data scope failed")
+		return
+	}
 	if keyword := strings.TrimSpace(c.Query("keyword")); keyword != "" {
 		like := "%" + keyword + "%"
 		query = query.Where("username LIKE ? OR nickname LIKE ? OR email LIKE ?", like, like, like)
@@ -130,7 +141,11 @@ func (a *App) getUser(c *gin.Context) {
 		return
 	}
 	var user User
-	if err := a.dbFor(c).Preload("Roles").Preload("Department").First(&user, id).Error; err != nil {
+	query, inScope := a.userScopeQuery(c, id)
+	if !inScope {
+		return
+	}
+	if err := query.Preload("Roles").Preload("Department").First(&user, id).Error; err != nil {
 		notFoundOrInternal(c, err, "user")
 		return
 	}
@@ -157,6 +172,9 @@ func (a *App) updateUser(c *gin.Context) {
 		return
 	}
 	if !a.allowProtectedUserMutation(c, id) {
+		return
+	}
+	if _, ok := a.userScopeQuery(c, id); !ok {
 		return
 	}
 	var input userInput
@@ -240,6 +258,9 @@ func (a *App) deleteUser(c *gin.Context) {
 	if !a.allowProtectedUserMutation(c, id) {
 		return
 	}
+	if _, ok := a.userScopeQuery(c, id); !ok {
+		return
+	}
 	identity, _ := currentIdentity(c)
 	if id == identity.User.ID {
 		fail(c, 409, "SELF_DELETE", "cannot delete current user")
@@ -278,6 +299,9 @@ func (a *App) setUserStatus(c *gin.Context) {
 		return
 	}
 	if !a.allowProtectedUserMutation(c, id) {
+		return
+	}
+	if _, ok := a.userScopeQuery(c, id); !ok {
 		return
 	}
 	var input struct {
@@ -326,6 +350,9 @@ func (a *App) resetUserPassword(c *gin.Context) {
 	if !a.allowProtectedUserMutation(c, id) {
 		return
 	}
+	if _, ok := a.userScopeQuery(c, id); !ok {
+		return
+	}
 	var input struct {
 		Password string `json:"password" binding:"required"`
 	}
@@ -363,10 +390,16 @@ func (a *App) setUserRoles(c *gin.Context) {
 	if !a.allowProtectedUserMutation(c, id) {
 		return
 	}
+	if _, ok := a.userScopeQuery(c, id); !ok {
+		return
+	}
 	var input struct {
 		RoleIDs []uint `json:"roleIds"`
 	}
 	if !bind(c, &input) {
+		return
+	}
+	if !a.allowInlineRoleAssignment(c, input.RoleIDs) {
 		return
 	}
 	identity, _ := currentIdentity(c)
@@ -446,6 +479,42 @@ func (a *App) allowProtectedUserMutation(c *gin.Context, userID uint) bool {
 	return true
 }
 
+// userScopeQuery applies the caller's effective data scope before loading a
+// target user. Every user resource mutation must use this guard so that an ID
+// cannot bypass the same scope used by the list endpoint.
+func (a *App) userScopeQuery(c *gin.Context, userID uint) (*gorm.DB, bool) {
+	identity, ok := currentIdentity(c)
+	if !ok {
+		fail(c, http.StatusUnauthorized, "UNAUTHENTICATED", "authentication required")
+		return nil, false
+	}
+	if identity.IsSuper {
+		return a.dbFor(c).Model(&User{}).Where("users.id = ?", userID), true
+	}
+	roleScopes := make([]string, 0, len(identity.Roles))
+	for _, role := range identity.Roles {
+		roleScopes = append(roleScopes, role.DataScope)
+	}
+	query, err := authz.Apply(a.dbFor(c).Model(&User{}), authz.Subject{
+		UserID: identity.User.ID, DepartmentID: identity.User.DepartmentID,
+		RoleScopes: roleScopes,
+	}, "users.department_id", "users.id")
+	if err != nil {
+		fail(c, http.StatusInternalServerError, "DATA_SCOPE_FAILED", "apply data scope failed")
+		return nil, false
+	}
+	var count int64
+	if err := query.Where("users.id = ?", userID).Count(&count).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "INTERNAL", "query user scope failed")
+		return nil, false
+	}
+	if count == 0 {
+		fail(c, http.StatusNotFound, "NOT_FOUND", "user not found")
+		return nil, false
+	}
+	return query.Where("users.id = ?", userID), true
+}
+
 func (a *App) allowInlineRoleAssignment(c *gin.Context, roleIDs []uint) bool {
 	identity, ok := currentIdentity(c)
 	if !ok {
@@ -469,7 +538,63 @@ func (a *App) allowInlineRoleAssignment(c *gin.Context, roleIDs []uint) bool {
 		fail(c, 403, "ROLE_ASSIGNMENT_FORBIDDEN", "user role assignment permission is required")
 		return false
 	}
+	if !a.rolesWithinGrantBoundary(c, identity, roleIDs, snapshot) {
+		fail(c, 403, "ROLE_ASSIGNMENT_ESCALATION", "cannot assign a role with broader permissions than your own")
+		return false
+	}
 	return true
+}
+
+func (a *App) rolesWithinGrantBoundary(c *gin.Context, identity Identity, roleIDs []uint, snapshot *authorizationSnapshot) bool {
+	if len(roleIDs) == 0 {
+		return true
+	}
+	var roles []Role
+	if err := a.dbFor(c).Where("id IN ? AND status = ? AND is_system = ?", uniqueIDs(roleIDs), "ENABLED", false).Find(&roles).Error; err != nil {
+		return false
+	}
+	if len(roles) != len(uniqueIDs(roleIDs)) {
+		return false
+	}
+	allowedScope := authz.EffectiveScope(identitySubject(identity))
+	for _, role := range roles {
+		if scopeRank(role.DataScope) > scopeRank(allowedScope) {
+			return false
+		}
+		var grants []struct{ Method, Path string }
+		if err := a.dbFor(c).Table("api_resources").Select("api_resources.method, api_resources.path").
+			Joins("JOIN role_api_resources ON role_api_resources.api_resource_id = api_resources.id").
+			Where("role_api_resources.role_id = ? AND api_resources.access_type = ? AND api_resources.lifecycle = ?", role.ID, AccessPermissioned, "ACTIVE").Find(&grants).Error; err != nil {
+			return false
+		}
+		for _, grant := range grants {
+			if !snapshot.allows(identity.User.ID, grant.Method, grant.Path) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+func identitySubject(identity Identity) authz.Subject {
+	scopes := make([]string, 0, len(identity.Roles))
+	for _, role := range identity.Roles {
+		scopes = append(scopes, role.DataScope)
+	}
+	return authz.Subject{UserID: identity.User.ID, DepartmentID: identity.User.DepartmentID, IsSuper: identity.IsSuper, RoleScopes: scopes}
+}
+
+func scopeRank(scope string) int {
+	switch scope {
+	case authz.ScopeAll:
+		return 4
+	case authz.ScopeDepartmentAndChildren:
+		return 3
+	case authz.ScopeDepartment:
+		return 2
+	default:
+		return 1
+	}
 }
 
 func (a *App) ensureNotLastSuperUser(userID uint, newRoleIDs []uint) error {
@@ -522,6 +647,18 @@ type roleInput struct {
 	Name        string `json:"name" binding:"required"`
 	Description string `json:"description"`
 	Status      string `json:"status"`
+	DataScope   string `json:"dataScope"`
+}
+
+func normalizeDataScope(value string) string {
+	value = strings.ToUpper(strings.TrimSpace(value))
+	if value == "" {
+		return authz.ScopeAll
+	}
+	if _, exists := map[string]struct{}{authz.ScopeAll: {}, authz.ScopeDepartmentAndChildren: {}, authz.ScopeDepartment: {}, authz.ScopeSelf: {}}[value]; exists {
+		return value
+	}
+	return ""
 }
 
 func (a *App) createRole(c *gin.Context) {
@@ -542,7 +679,12 @@ func (a *App) createRole(c *gin.Context) {
 		fail(c, 400, "INVALID_STATUS", "invalid status")
 		return
 	}
-	role := Role{Code: code, Name: strings.TrimSpace(raw.Name), Description: strings.TrimSpace(raw.Description), Status: status, MenuPermissionVersion: 1, APIPermissionVersion: 1}
+	dataScope := normalizeDataScope(raw.DataScope)
+	if dataScope == "" {
+		fail(c, 400, "INVALID_DATA_SCOPE", "invalid dataScope")
+		return
+	}
+	role := Role{Code: code, Name: strings.TrimSpace(raw.Name), Description: strings.TrimSpace(raw.Description), Status: status, DataScope: dataScope, MenuPermissionVersion: 1, APIPermissionVersion: 1}
 	if err := a.dbFor(c).Create(&role).Error; err != nil {
 		conflictOrBad(c, err)
 		return
@@ -584,6 +726,11 @@ func (a *App) updateRole(c *gin.Context) {
 		fail(c, 400, "INVALID_STATUS", "invalid status")
 		return
 	}
+	dataScope := normalizeDataScope(input.DataScope)
+	if dataScope == "" {
+		fail(c, 400, "INVALID_DATA_SCOPE", "invalid dataScope")
+		return
+	}
 	if status != "ENABLED" {
 		var setting SystemSetting
 		if a.dbFor(c).First(&setting, 1).Error == nil && setting.RegistrationEnabled && setting.RegistrationRoleID != nil && *setting.RegistrationRoleID == id {
@@ -591,7 +738,7 @@ func (a *App) updateRole(c *gin.Context) {
 			return
 		}
 	}
-	if err := a.dbFor(c).Model(&role).Updates(map[string]any{"name": strings.TrimSpace(input.Name), "description": strings.TrimSpace(input.Description), "status": status}).Error; err != nil {
+	if err := a.dbFor(c).Model(&role).Updates(map[string]any{"name": strings.TrimSpace(input.Name), "description": strings.TrimSpace(input.Description), "status": status, "data_scope": dataScope}).Error; err != nil {
 		conflictOrBad(c, err)
 		return
 	}
@@ -641,6 +788,9 @@ func (a *App) deleteRole(c *gin.Context) {
 }
 
 func (a *App) getRolePermissions(c *gin.Context) {
+	if !a.requireSuperAdministrator(c) {
+		return
+	}
 	id, okID := uintParam(c, "id")
 	if !okID {
 		return
@@ -665,6 +815,9 @@ func (a *App) getRolePermissions(c *gin.Context) {
 	ok(c, gin.H{"menu": gin.H{"menuIds": menuIDs, "buttonIds": buttonIDs, "version": role.MenuPermissionVersion, "etag": menuETag}, "api": gin.H{"apiResourceIds": apiIDs, "version": role.APIPermissionVersion, "etag": apiETag}, "menuIds": menuIDs, "buttonIds": buttonIDs, "apiResourceIds": apiIDs, "menuPermissionVersion": role.MenuPermissionVersion, "apiPermissionVersion": role.APIPermissionVersion})
 }
 func (a *App) setRoleMenuPermissions(c *gin.Context) {
+	if !a.requireSuperAdministrator(c) {
+		return
+	}
 	id, okID := uintParam(c, "id")
 	if !okID {
 		return
@@ -774,6 +927,9 @@ func (a *App) setRoleMenuPermissions(c *gin.Context) {
 	ok(c, gin.H{"version": version + 1, "etag": etag})
 }
 func (a *App) setRoleAPIPermissions(c *gin.Context) {
+	if !a.requireSuperAdministrator(c) {
+		return
+	}
 	id, okID := uintParam(c, "id")
 	if !okID {
 		return
@@ -859,6 +1015,19 @@ var errSystemRolePermissions = errors.New("system role permissions are immutable
 var errInvalidButtonParentPermission = errors.New("button permission requires parent page permission")
 var errInvalidMenuPermissionType = errors.New("menuIds cannot contain buttons")
 
+func (a *App) requireSuperAdministrator(c *gin.Context) bool {
+	identity, ok := currentIdentity(c)
+	if !ok {
+		fail(c, http.StatusUnauthorized, "UNAUTHENTICATED", "authentication required")
+		return false
+	}
+	if !identity.IsSuper {
+		fail(c, http.StatusForbidden, "SUPER_ADMIN_REQUIRED", "only a super administrator may manage role permissions")
+		return false
+	}
+	return true
+}
+
 func ifMatch(c *gin.Context) (uint64, bool) {
 	value := strings.Trim(c.GetHeader("If-Match"), "\"")
 	version, err := strconv.ParseUint(value, 10, 64)
@@ -910,7 +1079,7 @@ func validateRoles(tx *gorm.DB, ids []uint, allowSystem bool) error {
 	}
 	query := tx.Model(&Role{}).Where("id IN ? AND status = ?", ids, "ENABLED")
 	if !allowSystem {
-		query = query.Where("1 = 1")
+		query = query.Where("is_system = ?", false)
 	}
 	var count int64
 	query.Count(&count)

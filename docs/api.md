@@ -38,6 +38,7 @@
 | API 资源发现与同步 | `/api/v1/api-resources` |
 | 操作日志 | `/api/v1/operation-logs` |
 | 系统设置 | `/api/v1/system/settings` |
+| 业务字典读取 | `/api/v1/dictionaries/:code` |
 | 公开品牌设置 | `/api/v1/public/system-settings` |
 
 角色菜单权限和 API 权限独立保存。读取权限时返回各自的 version/ETag；写入必须携带对应 `If-Match`，冲突返回 HTTP 409，不会覆盖另一个页签的修改。

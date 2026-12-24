@@ -7,7 +7,7 @@ RUN pnpm install --frozen-lockfile
 COPY ui/ ./
 RUN pnpm build
 
-FROM golang:1.24-alpine AS go-builder
+FROM golang:1.27-alpine AS go-builder
 RUN apk add --no-cache ca-certificates git
 WORKDIR /src
 COPY go.mod go.sum ./
@@ -18,7 +18,7 @@ RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/xirang ./main.go
 
 FROM alpine:3.21
 RUN addgroup -S xirang && adduser -S -G xirang xirang \
-    && mkdir -p /app/data/uploads/branding \
+    && mkdir -p /app/data/uploads/branding /app/data/uploads/files \
     && chown -R xirang:xirang /app
 WORKDIR /app
 COPY --from=go-builder /out/xirang /app/xirang

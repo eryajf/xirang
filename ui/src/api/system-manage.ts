@@ -30,6 +30,7 @@ export interface RoleItem {
   code: string
   description?: string
   status: string
+  dataScope: 'ALL' | 'DEPARTMENT_AND_CHILDREN' | 'DEPARTMENT' | 'SELF'
   isSystem: boolean
   menuPermissionVersion: number
   apiPermissionVersion: number
@@ -45,6 +46,29 @@ export interface DepartmentItem {
   sort: number
   status: string
   children?: DepartmentItem[]
+}
+
+export interface DictionaryTypeItem {
+  id: number
+  code: string
+  name: string
+  description?: string
+  status: string
+}
+
+export interface DictionaryItem {
+  id: number
+  typeId: number
+  label: string
+  value: string
+  description?: string
+  sort: number
+  status: string
+}
+
+export interface DictionaryResult {
+  type: DictionaryTypeItem
+  items: DictionaryItem[]
 }
 
 export interface MenuItem {
@@ -180,6 +204,25 @@ export const updateDepartment = (id: number, data: Partial<DepartmentItem>) =>
   request.put<DepartmentItem>({ url: `/api/v1/departments/${id}`, data })
 export const deleteDepartment = (id: number) =>
   request.del<void>({ url: `/api/v1/departments/${id}` })
+
+export const fetchDictionaryTypes = (params: Record<string, unknown>) =>
+  request.get<Page<DictionaryTypeItem>>({ url: '/api/v1/dictionary-types', params })
+export const createDictionaryType = (data: Partial<DictionaryTypeItem>) =>
+  request.post<DictionaryTypeItem>({ url: '/api/v1/dictionary-types', data })
+export const updateDictionaryType = (id: number, data: Partial<DictionaryTypeItem>) =>
+  request.put<DictionaryTypeItem>({ url: `/api/v1/dictionary-types/${id}`, data })
+export const deleteDictionaryType = (id: number) =>
+  request.del<void>({ url: `/api/v1/dictionary-types/${id}` })
+export const fetchDictionaryItems = (typeId: number) =>
+  request.get<DictionaryItem[]>({ url: `/api/v1/dictionary-types/${typeId}/items` })
+export const createDictionaryItem = (typeId: number, data: Partial<DictionaryItem>) =>
+  request.post<DictionaryItem>({ url: `/api/v1/dictionary-types/${typeId}/items`, data })
+export const updateDictionaryItem = (id: number, data: Partial<DictionaryItem>) =>
+  request.put<DictionaryItem>({ url: `/api/v1/dictionary-items/${id}`, data })
+export const deleteDictionaryItem = (id: number) =>
+  request.del<void>({ url: `/api/v1/dictionary-items/${id}` })
+export const fetchDictionary = (code: string) =>
+  request.get<DictionaryResult>({ url: `/api/v1/dictionaries/${encodeURIComponent(code)}` })
 
 export const fetchGetMenuList = () => request.get<MenuItem[]>({ url: '/api/v1/menus' })
 export const createMenu = (data: Partial<MenuItem>) =>

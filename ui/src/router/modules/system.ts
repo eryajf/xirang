@@ -93,6 +93,21 @@ export const systemRoutes: AppRouteRecord = {
       }
     },
     {
+      path: 'dictionary',
+      name: 'SystemDictionary',
+      component: '/system/dictionary',
+      meta: {
+        title: '字典管理',
+        icon: 'ri:book-2-line',
+        keepAlive: true,
+        authList: [
+          { title: '新增字典', authMark: 'dictionary:create' },
+          { title: '编辑字典', authMark: 'dictionary:update' },
+          { title: '删除字典', authMark: 'dictionary:delete' }
+        ]
+      }
+    },
+    {
       path: 'log',
       name: 'SystemOperationLog',
       component: '/system/operation-log',

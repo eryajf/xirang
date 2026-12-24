@@ -1,6 +1,8 @@
 package migration
 
 import (
+	"crypto/rand"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"sort"
@@ -27,6 +29,8 @@ type RefreshSession = authmodel.RefreshSession
 type OperationLog = systemmodel.OperationLog
 type SystemSetting = systemmodel.SystemSetting
 type SystemAsset = systemmodel.SystemAsset
+type DictionaryType = systemmodel.DictionaryType
+type DictionaryItem = systemmodel.DictionaryItem
 
 var hashPassword = security.HashPassword
 
@@ -175,13 +179,66 @@ func Apply(db *gorm.DB) error {
 		return err
 	}
 	if !applied {
-		return db.Transaction(func(tx *gorm.DB) error {
+		if err := db.Transaction(func(tx *gorm.DB) error {
 			if err := ensureUserCenterMenu(tx); err != nil {
 				return fmt.Errorf("migration 7 user center route: %w", err)
 			}
 			return tx.Create(&SchemaMigration{Version: 7, AppliedAt: time.Now().UTC()}).Error
-		})
+		}); err != nil {
+			return err
+		}
 	}
+	applied, err = migrationApplied(db, 8)
+	if err != nil {
+		return err
+	}
+	if !applied {
+		if err := db.Transaction(func(tx *gorm.DB) error {
+			if !tx.Migrator().HasTable(&Role{}) {
+				return tx.Create(&SchemaMigration{Version: 8, AppliedAt: time.Now().UTC()}).Error
+			}
+			if !tx.Migrator().HasColumn(&Role{}, "DataScope") {
+				if err := tx.Migrator().AddColumn(&Role{}, "DataScope"); err != nil {
+					return fmt.Errorf("migration 8 add roles.data_scope: %w", err)
+				}
+			}
+			if err := tx.Model(&Role{}).Where("data_scope = '' OR data_scope IS NULL").Update("data_scope", "ALL").Error; err != nil {
+				return fmt.Errorf("migration 8 default role data scope: %w", err)
+			}
+			return tx.Create(&SchemaMigration{Version: 8, AppliedAt: time.Now().UTC()}).Error
+		}); err != nil {
+			return err
+		}
+	}
+	applied, err = migrationApplied(db, 9)
+	if err != nil {
+		return err
+	}
+	if !applied {
+		if err := db.Transaction(func(tx *gorm.DB) error {
+			if err := tx.Migrator().CreateTable(&DictionaryType{}, &DictionaryItem{}); err != nil {
+				return fmt.Errorf("migration 9 dictionary tables: %w", err)
+			}
+			return tx.Create(&SchemaMigration{Version: 9, AppliedAt: time.Now().UTC()}).Error
+		}); err != nil {
+			return err
+		}
+	}
+	applied, err = migrationApplied(db, 10)
+	if err != nil {
+		return err
+	}
+	if !applied {
+		if db.Migrator().HasTable(&Role{}) && !db.Migrator().HasColumn(&Role{}, "DemoPermissionsPending") {
+			if err := db.Migrator().AddColumn(&Role{}, "DemoPermissionsPending"); err != nil {
+				return err
+			}
+		}
+		if err := db.Create(&SchemaMigration{Version: 10, AppliedAt: time.Now().UTC()}).Error; err != nil {
+			return err
+		}
+	}
+
 	return nil
 }
 
@@ -189,11 +246,11 @@ func ensureUserCenterMenu(db *gorm.DB) error {
 	var existing Menu
 	if err := db.Where("name = ?", "UserCenter").First(&existing).Error; err == nil {
 		return nil
-	} else if err != gorm.ErrRecordNotFound {
+	} else if !errors.Is(err, gorm.ErrRecordNotFound) {
 		return err
 	}
 	var system Menu
-	if err := db.Where("name = ?", "System").First(&system).Error; err == gorm.ErrRecordNotFound {
+	if err := db.Where("name = ?", "System").First(&system).Error; errors.Is(err, gorm.ErrRecordNotFound) {
 		// Fresh databases are seeded after migrations; the regular seed path creates it.
 		return nil
 	} else if err != nil {
@@ -224,17 +281,16 @@ func migrationApplied(db *gorm.DB, version uint) (bool, error) {
 func Seed(db *gorm.DB, cfg Config) error {
 	return db.Transaction(func(tx *gorm.DB) error {
 		var role Role
-		if err := tx.Where("code = ?", "super_admin").First(&role).Error; err == gorm.ErrRecordNotFound {
-			role = Role{Code: "super_admin", Name: "超级管理员", Description: "平台内置超级管理员", Status: "ENABLED", IsSystem: true, MenuPermissionVersion: 1, APIPermissionVersion: 1}
+		if err := tx.Where("code = ?", "super_admin").First(&role).Error; errors.Is(err, gorm.ErrRecordNotFound) {
+			role = Role{Code: "super_admin", Name: "超级管理员", Description: "平台内置超级管理员", Status: "ENABLED", DataScope: "ALL", IsSystem: true, MenuPermissionVersion: 1, APIPermissionVersion: 1}
 			if err := tx.Create(&role).Error; err != nil {
 				return err
 			}
 		} else if err != nil {
 			return err
 		}
-
 		var user User
-		if err := tx.Where("username = ?", "admin").First(&user).Error; err == gorm.ErrRecordNotFound {
+		if err := tx.Where("username = ?", "admin").First(&user).Error; errors.Is(err, gorm.ErrRecordNotFound) {
 			hash, hashErr := hashPassword(cfg.AdminPassword)
 			if hashErr != nil {
 				return hashErr
@@ -249,23 +305,25 @@ func Seed(db *gorm.DB, cfg Config) error {
 		} else if err != nil {
 			return err
 		}
-
+		if err := tx.Where("user_id = ? AND role_id = ?", user.ID, role.ID).FirstOrCreate(&UserRole{UserID: user.ID, RoleID: role.ID}).Error; err != nil {
+			return err
+		}
 		var setting SystemSetting
 		var systemMenu Menu
-		if err := tx.Where("name = ?", "System").First(&systemMenu).Error; err == gorm.ErrRecordNotFound {
+		if err := tx.Where("name = ?", "System").First(&systemMenu).Error; errors.Is(err, gorm.ErrRecordNotFound) {
 			systemMenu = Menu{Type: "DIRECTORY", Name: "System", Title: "系统管理", Path: "/system", Component: "/index/index", Icon: "ri:settings-3-line", Sort: 100, Status: "ENABLED"}
 			if err := tx.Create(&systemMenu).Error; err != nil {
 				return err
 			}
 			pages := []Menu{
-				{ParentID: &systemMenu.ID, Type: "PAGE", Name: "SystemUser", Title: "用户管理", Path: "/system/user", Component: "/system/user", Sort: 10, Status: "ENABLED"},
-				{ParentID: &systemMenu.ID, Type: "PAGE", Name: "SystemRole", Title: "角色管理", Path: "/system/role", Component: "/system/role", Sort: 20, Status: "ENABLED"},
-				{ParentID: &systemMenu.ID, Type: "PAGE", Name: "SystemDepartment", Title: "部门管理", Path: "/system/department", Component: "/system/department", Sort: 30, Status: "ENABLED"},
-				{ParentID: &systemMenu.ID, Type: "PAGE", Name: "SystemMenu", Title: "菜单管理", Path: "/system/menu", Component: "/system/menu", Sort: 40, Status: "ENABLED"},
-				{ParentID: &systemMenu.ID, Type: "PAGE", Name: "SystemAPI", Title: "API 管理", Path: "/system/api", Component: "/system/api-resource", Sort: 50, Status: "ENABLED"},
-				{ParentID: &systemMenu.ID, Type: "PAGE", Name: "SystemLog", Title: "操作日志", Path: "/system/log", Component: "/system/operation-log", Sort: 60, Status: "ENABLED"},
-				{ParentID: &systemMenu.ID, Type: "PAGE", Name: "SystemSettings", Title: "系统设置", Path: "/system/settings", Component: "/system/settings", Sort: 70, Status: "ENABLED"},
-				{ParentID: &systemMenu.ID, Type: "PAGE", Name: "UserCenter", Title: "个人中心", Path: "/system/user-center", Component: "/system/user-center", Sort: 80, Hidden: true, KeepAlive: true, Status: "ENABLED"},
+				{ParentID: &systemMenu.ID, Type: "PAGE", Name: "SystemUser", Title: "用户管理", Path: "/system/user", Component: "/system/user", Icon: "ri:user-3-line", Sort: 10, Status: "ENABLED"},
+				{ParentID: &systemMenu.ID, Type: "PAGE", Name: "SystemRole", Title: "角色管理", Path: "/system/role", Component: "/system/role", Icon: "ri:shield-user-line", Sort: 20, Status: "ENABLED"},
+				{ParentID: &systemMenu.ID, Type: "PAGE", Name: "SystemDepartment", Title: "部门管理", Path: "/system/department", Component: "/system/department", Icon: "ri:organization-chart", Sort: 30, Status: "ENABLED"},
+				{ParentID: &systemMenu.ID, Type: "PAGE", Name: "SystemMenu", Title: "菜单管理", Path: "/system/menu", Component: "/system/menu", Icon: "ri:menu-line", Sort: 40, Status: "ENABLED"},
+				{ParentID: &systemMenu.ID, Type: "PAGE", Name: "SystemAPI", Title: "API 管理", Path: "/system/api", Component: "/system/api-resource", Icon: "ri:code-box-line", Sort: 50, Status: "ENABLED"},
+				{ParentID: &systemMenu.ID, Type: "PAGE", Name: "SystemLog", Title: "操作日志", Path: "/system/log", Component: "/system/operation-log", Icon: "ri:file-list-3-line", Sort: 60, Status: "ENABLED"},
+				{ParentID: &systemMenu.ID, Type: "PAGE", Name: "SystemSettings", Title: "系统设置", Path: "/system/settings", Component: "/system/settings", Icon: "ri:settings-4-line", Sort: 70, Status: "ENABLED"},
+				{ParentID: &systemMenu.ID, Type: "PAGE", Name: "UserCenter", Title: "个人中心", Path: "/system/user-center", Component: "/system/user-center", Icon: "ri:user-line", Sort: 80, Hidden: true, KeepAlive: true, Status: "ENABLED"},
 			}
 			for i := range pages {
 				if err := tx.Create(&pages[i]).Error; err != nil {
@@ -281,14 +339,31 @@ func Seed(db *gorm.DB, cfg Config) error {
 			for _, page := range pages {
 				for index, action := range actions[page.Name] {
 					mark := strings.TrimPrefix(page.Path, "/system/") + ":" + action
-					button := Menu{ParentID: &page.ID, Type: "BUTTON", Name: page.Name + strings.ReplaceAll(strings.Title(action), "-", ""), Title: action, AuthMark: mark, Sort: (index + 1) * 10, Status: "ENABLED"}
+					button := Menu{ParentID: &page.ID, Type: "BUTTON", Name: page.Name + kebabToPascal(action), Title: action, AuthMark: mark, Sort: (index + 1) * 10, Status: "ENABLED"}
 					if err := tx.Create(&button).Error; err != nil {
 						return err
 					}
 				}
 			}
 		}
-		if err := tx.First(&setting, 1).Error; err == gorm.ErrRecordNotFound {
+		if err := ensureSystemMenuIcons(tx); err != nil {
+			return err
+		}
+		if err := ensureDictionaryMenu(tx); err != nil {
+			return err
+		}
+		if err := ensureSystemMenuCatalog(tx, systemMenu.ID); err != nil {
+			return err
+		}
+		if cfg.DemoData {
+			if err := seedDemoDepartments(tx); err != nil {
+				return err
+			}
+			if err := seedDemoTenant(tx); err != nil {
+				return err
+			}
+		}
+		if err := tx.First(&setting, 1).Error; errors.Is(err, gorm.ErrRecordNotFound) {
 			var home Menu
 			if err := tx.Where("name = ?", "Console").First(&home).Error; err != nil {
 				return fmt.Errorf("default home menu: %w", err)
@@ -302,6 +377,326 @@ func Seed(db *gorm.DB, cfg Config) error {
 		}
 		return nil
 	})
+}
+
+// SeedDemoAPIPermissions grants the two non-system demo roles a small,
+// read-oriented API surface after runtime route resources have been registered.
+// Existing grants are preserved and new routes remain pending review.
+func SeedDemoAPIPermissions(db *gorm.DB) error {
+	return db.Transaction(func(tx *gorm.DB) error {
+		var roles []Role
+		if err := tx.Where("demo_permissions_pending = ? AND code IN ?", true, []string{"demo_viewer", "demo_operator"}).Find(&roles).Error; err != nil {
+			return err
+		}
+		for _, role := range roles {
+			query := tx.Where("access_type = ? AND lifecycle = ?", "PERMISSIONED", "ACTIVE")
+			if role.Code == "demo_viewer" {
+				query = query.Where("code IN ?", []string{"user.list", "user.read", "department.list", "menu.list", "dictionary.type.list", "dictionary.item.list", "dictionary.read"})
+			} else {
+				query = query.Where("code IN ?", []string{"user.list", "user.read", "department.list", "department.read", "menu.list", "menu.read", "dictionary.type.list", "dictionary.item.list", "dictionary.read"})
+			}
+			var resources []APIResource
+			if err := query.Find(&resources).Error; err != nil {
+				return err
+			}
+			for _, resource := range resources {
+				if err := tx.Where("role_id = ? AND api_resource_id = ?", role.ID, resource.ID).FirstOrCreate(&RoleAPIResource{RoleID: role.ID, APIResourceID: resource.ID}).Error; err != nil {
+					return err
+				}
+			}
+			if err := tx.Model(&role).Update("demo_permissions_pending", false).Error; err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+func seedDemoTenant(tx *gorm.DB) error {
+	if err := ensureDemoDepartments(tx); err != nil {
+		return err
+	}
+	roles := []Role{
+		{Code: "demo_viewer", Name: "演示查看者", Description: "仅用于开发环境的数据浏览演示", Status: "ENABLED", DataScope: "ALL"},
+		{Code: "demo_operator", Name: "演示操作员", Description: "仅用于开发环境的基础操作演示", Status: "ENABLED", DataScope: "ALL"},
+	}
+	newRoles := map[uint]bool{}
+	for i := range roles {
+		result := tx.Where("code = ?", roles[i].Code).Attrs(map[string]any{"demo_permissions_pending": true}).FirstOrCreate(&roles[i])
+		newRoles[roles[i].ID] = result.RowsAffected > 0
+		if err := result.Error; err != nil {
+			return err
+		}
+	}
+	var viewer, operator Role
+	if err := tx.Where("code = ?", "demo_viewer").First(&viewer).Error; err != nil {
+		return err
+	}
+	if err := tx.Where("code = ?", "demo_operator").First(&operator).Error; err != nil {
+		return err
+	}
+
+	var departments []Department
+	if err := tx.Where("code IN ?", []string{"technology", "product", "operations", "finance"}).Find(&departments).Error; err != nil {
+		return err
+	}
+	departmentIDs := make(map[string]uint, len(departments))
+	for _, department := range departments {
+		departmentIDs[department.Code] = department.ID
+	}
+	if len(departmentIDs) < 4 {
+		return fmt.Errorf("demo departments are incomplete")
+	}
+
+	menuNames := []string{"SystemUser", "SystemRole", "SystemDepartment", "SystemMenu", "SystemAPI", "SystemDictionary"}
+	var menus []Menu
+	if err := tx.Where("name IN ? AND status = ?", menuNames, "ENABLED").Find(&menus).Error; err != nil {
+		return err
+	}
+	for _, role := range []Role{viewer, operator} {
+		if !newRoles[role.ID] {
+			continue
+		}
+		for _, menu := range menus {
+			if err := tx.Where("role_id = ? AND menu_id = ?", role.ID, menu.ID).FirstOrCreate(&RoleMenuPermission{RoleID: role.ID, MenuID: menu.ID}).Error; err != nil {
+				return err
+			}
+		}
+	}
+
+	users := []struct{ username, nickname, department string }{
+		{"demo_chenxi", "陈曦", "technology"}, {"demo_linwan", "林婉", "product"}, {"demo_zhouyu", "周宇", "operations"},
+		{"demo_suxin", "苏欣", "finance"}, {"demo_guyan", "顾言", "technology"}, {"demo_luyao", "陆瑶", "product"},
+		{"demo_jiangnan", "江南", "operations"}, {"demo_tangning", "唐宁", "finance"}, {"demo_hechuan", "何川", "technology"},
+		{"demo_shenqing", "沈清", "product"}, {"demo_xuyuan", "许愿", "operations"}, {"demo_songyi", "宋怡", "finance"},
+		{"demo_hanlu", "韩路", "technology"}, {"demo_baizhi", "白芷", "product"}, {"demo_qiaomu", "乔木", "operations"},
+		{"demo_wenjing", "文静", "finance"}, {"demo_yuefeng", "岳峰", "technology"}, {"demo_ningxia", "宁夏", "product"},
+	}
+	for index, item := range users {
+		created := false
+		var user User
+		if err := tx.Where("username = ?", item.username).First(&user).Error; errors.Is(err, gorm.ErrRecordNotFound) {
+			hash, hashErr := hashDisabledDemoPassword()
+			if hashErr != nil {
+				return hashErr
+			}
+			created = true
+			departmentID := departmentIDs[item.department]
+			user = User{Username: item.username, Nickname: item.nickname, Email: item.username + "@demo.local", DepartmentID: &departmentID, PasswordHash: hash, Status: "DISABLED", AuthVersion: 1}
+			if err := tx.Create(&user).Error; err != nil {
+				return err
+			}
+		} else if err != nil {
+			return err
+		}
+		roleID := viewer.ID
+		// Repair credentials created by the earlier predictable demo seed,
+		// including accounts that have since been enabled. Custom passwords
+		// are preserved. Invalidate access tokens and revoke refresh sessions
+		// together so an old refresh token cannot obtain a new access token.
+		if security.VerifyPassword(user.PasswordHash, "disabled-demo-account-"+item.username) {
+			hash, err := hashDisabledDemoPassword()
+			if err != nil {
+				return err
+			}
+			if err := tx.Model(&user).Updates(map[string]any{"password_hash": hash, "auth_version": gorm.Expr("auth_version + 1")}).Error; err != nil {
+				return err
+			}
+			if err := tx.Model(&RefreshSession{}).Where("user_id = ? AND revoked_at IS NULL", user.ID).Update("revoked_at", time.Now().UTC()).Error; err != nil {
+				return err
+			}
+		}
+		if index%2 == 1 {
+			roleID = operator.ID
+		}
+		if !created {
+			continue
+		}
+		if err := tx.Where("user_id = ? AND role_id = ?", user.ID, roleID).FirstOrCreate(&UserRole{UserID: user.ID, RoleID: roleID}).Error; err != nil {
+			return err
+		}
+	}
+
+	dictionaries := []struct {
+		code, name string
+		items      []struct {
+			label, value string
+			sort         int
+		}
+	}{
+		{"user_status", "用户状态", []struct {
+			label, value string
+			sort         int
+		}{{"启用", "ENABLED", 10}, {"禁用", "DISABLED", 20}}},
+		{"user_gender", "用户性别", []struct {
+			label, value string
+			sort         int
+		}{{"男", "MALE", 10}, {"女", "FEMALE", 20}}},
+		{"user_type", "用户类型", []struct {
+			label, value string
+			sort         int
+		}{{"演示用户", "DEMO", 10}, {"管理员", "ADMIN", 20}}},
+	}
+	for _, definition := range dictionaries {
+		var typ DictionaryType
+		if err := tx.Where("code = ?", definition.code).Attrs(DictionaryType{Code: definition.code, Name: definition.name, Status: "ENABLED"}).FirstOrCreate(&typ).Error; err != nil {
+			return err
+		}
+		for _, item := range definition.items {
+			if err := tx.Where("type_id = ? AND value = ?", typ.ID, item.value).FirstOrCreate(&DictionaryItem{TypeID: typ.ID, Label: item.label, Value: item.value, Sort: item.sort, Status: "ENABLED"}).Error; err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func hashDisabledDemoPassword() (string, error) {
+	value := make([]byte, 32)
+	if _, err := rand.Read(value); err != nil {
+		return "", err
+	}
+	return hashPassword(base64.RawURLEncoding.EncodeToString(value))
+}
+
+// ensureDemoDepartments complements, rather than replaces, an administrator's
+// department catalog. It is used by the full demo seed so a partially created
+// database can be repaired without touching custom departments.
+func ensureDemoDepartments(tx *gorm.DB) error {
+	definitions := []struct {
+		code, name, leader string
+		parent             string
+		sort               int
+	}{
+		{"xirang", "星河集团", "张明", "", 10},
+		{"technology", "技术中心", "李然", "xirang", 10},
+		{"product", "产品中心", "王璐", "xirang", 20},
+		{"operations", "运营中心", "陈晨", "xirang", 30},
+		{"finance", "财务部", "周宁", "xirang", 40},
+		{"engineering-a", "研发一部", "刘洋", "technology", 10},
+		{"engineering-b", "研发二部", "赵倩", "technology", 20},
+		{"ux", "用户体验组", "孙悦", "product", 10},
+	}
+	ids := map[string]uint{}
+	for _, definition := range definitions {
+		var parentID *uint
+		if definition.parent != "" {
+			id, ok := ids[definition.parent]
+			if !ok {
+				var parent Department
+				if err := tx.Where("code = ?", definition.parent).First(&parent).Error; err != nil {
+					return err
+				}
+				id = parent.ID
+			}
+			parentID = &id
+		}
+		var department Department
+		if err := tx.Where("code = ?", definition.code).First(&department).Error; errors.Is(err, gorm.ErrRecordNotFound) {
+			department = Department{Name: definition.name, Code: definition.code, Leader: definition.leader, ParentID: parentID, Sort: definition.sort, Status: "ENABLED"}
+			if err := tx.Create(&department).Error; err != nil {
+				return err
+			}
+		} else if err != nil {
+			return err
+		}
+		ids[definition.code] = department.ID
+	}
+	return nil
+}
+
+func ensureSystemMenuCatalog(tx *gorm.DB, systemID uint) error {
+	pages := []struct {
+		name, title, path, component, icon string
+		sort                               int
+	}{
+		{"SystemUser", "用户管理", "/system/user", "/system/user", "ri:user-3-line", 10},
+		{"SystemRole", "角色管理", "/system/role", "/system/role", "ri:shield-user-line", 20},
+		{"SystemDepartment", "部门管理", "/system/department", "/system/department", "ri:organization-chart", 30},
+		{"SystemMenu", "菜单管理", "/system/menu", "/system/menu", "ri:menu-line", 40},
+		{"SystemAPI", "API 管理", "/system/api", "/system/api-resource", "ri:code-box-line", 50},
+		{"SystemLog", "操作日志", "/system/log", "/system/operation-log", "ri:file-list-3-line", 60},
+		{"SystemSettings", "系统设置", "/system/settings", "/system/settings", "ri:settings-4-line", 70},
+		{"UserCenter", "个人中心", "/system/user-center", "/system/user-center", "ri:user-line", 80},
+	}
+	actions := map[string][]string{
+		"SystemUser":       {"create", "update", "delete", "reset-password", "status", "roles"},
+		"SystemRole":       {"create", "update", "delete", "menu-permissions", "api-permissions"},
+		"SystemDepartment": {"create", "update", "delete"}, "SystemMenu": {"create", "update", "delete"},
+		"SystemAPI": {"update", "reconcile"}, "SystemLog": {"purge"}, "SystemSettings": {"update", "upload"},
+	}
+	for _, expected := range pages {
+		var page Menu
+		err := tx.Where("name = ?", expected.name).First(&page).Error
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			page = Menu{ParentID: &systemID, Type: "PAGE", Name: expected.name, Title: expected.title, Path: expected.path, Component: expected.component, Icon: expected.icon, Sort: expected.sort, Status: "ENABLED"}
+			if expected.name == "UserCenter" {
+				page.Hidden = true
+				page.KeepAlive = true
+			}
+			if err := tx.Create(&page).Error; err != nil {
+				return err
+			}
+		} else if err != nil {
+			return err
+		}
+		for index, action := range actions[expected.name] {
+			name := page.Name + kebabToPascal(action)
+			var button Menu
+			err := tx.Where("name = ?", name).First(&button).Error
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				mark := strings.TrimPrefix(page.Path, "/system/") + ":" + action
+				button = Menu{ParentID: &page.ID, Type: "BUTTON", Name: name, Title: action, AuthMark: mark, Sort: (index + 1) * 10, Status: "ENABLED"}
+				if err := tx.Create(&button).Error; err != nil {
+					return err
+				}
+			} else if err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// seedDemoDepartments gives a fresh installation a realistic department tree
+// for testing. Existing installations retain full control of their data: as
+// soon as any department exists, this function performs no inserts or updates.
+func seedDemoDepartments(tx *gorm.DB) error {
+	var count int64
+	if err := tx.Model(&Department{}).Count(&count).Error; err != nil {
+		return err
+	}
+	if count != 0 {
+		return nil
+	}
+	headquarters := Department{Name: "星河集团", Code: "xirang", Leader: "张明", Sort: 10, Status: "ENABLED"}
+	if err := tx.Create(&headquarters).Error; err != nil {
+		return err
+	}
+	departments := []Department{
+		{ParentID: &headquarters.ID, Name: "技术中心", Code: "technology", Leader: "李然", Sort: 10, Status: "ENABLED"},
+		{ParentID: &headquarters.ID, Name: "产品中心", Code: "product", Leader: "王璐", Sort: 20, Status: "ENABLED"},
+		{ParentID: &headquarters.ID, Name: "运营中心", Code: "operations", Leader: "陈晨", Sort: 30, Status: "ENABLED"},
+		{ParentID: &headquarters.ID, Name: "财务部", Code: "finance", Leader: "周宁", Sort: 40, Status: "ENABLED"},
+	}
+	for index := range departments {
+		if err := tx.Create(&departments[index]).Error; err != nil {
+			return err
+		}
+	}
+	technologyID := departments[0].ID
+	productID := departments[1].ID
+	teams := []Department{
+		{ParentID: &technologyID, Name: "研发一部", Code: "engineering-a", Leader: "刘洋", Sort: 10, Status: "ENABLED"},
+		{ParentID: &technologyID, Name: "研发二部", Code: "engineering-b", Leader: "赵倩", Sort: 20, Status: "ENABLED"},
+		{ParentID: &productID, Name: "用户体验组", Code: "ux", Leader: "孙悦", Sort: 10, Status: "DISABLED"},
+	}
+	for index := range teams {
+		if err := tx.Create(&teams[index]).Error; err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // seedArtReferenceMenus installs the source template's useful reference pages.
@@ -472,5 +867,16 @@ func titleIdentifier(value string) string {
 	if value == "" {
 		return ""
 	}
-	return string(value[0]-'a'+'A') + value[1:]
+	if value[0] >= 'a' && value[0] <= 'z' {
+		return string(value[0]-'a'+'A') + value[1:]
+	}
+	return value
+}
+
+func kebabToPascal(value string) string {
+	parts := strings.Split(value, "-")
+	for i, part := range parts {
+		parts[i] = titleIdentifier(part)
+	}
+	return strings.Join(parts, "")
 }
