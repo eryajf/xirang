@@ -1,7 +1,7 @@
 import axios, { AxiosRequestConfig, AxiosResponse, InternalAxiosRequestConfig } from 'axios'
 import { useUserStore } from '@/store/modules/user'
 import { BaseResponse } from '@/types'
-import { HttpError, showError, showSuccess } from './error'
+import { HttpError, resolveErrorMessage, showError, showSuccess } from './error'
 
 const REQUEST_TIMEOUT = 15000
 const { VITE_API_URL } = import.meta.env
@@ -29,11 +29,13 @@ function readCookie(name: string): string {
 
 function toHttpError(response?: AxiosResponse<BaseResponse>, fallback?: Error): HttpError {
   const status = response?.status || 0
-  return new HttpError(response?.data?.msg || fallback?.message || '请求失败', status, {
+  const key = response?.data?.error?.key
+  const message = resolveErrorMessage(key, response?.data?.msg || fallback?.message || '请求失败')
+  return new HttpError(message, status, {
     data: response?.data,
     url: response?.config.url,
     method: response?.config.method?.toUpperCase(),
-    key: response?.data?.error?.key
+    key
   })
 }
 
@@ -68,13 +70,33 @@ async function refreshAccessToken(): Promise<string> {
   return refreshPromise
 }
 
+async function parseBlobErrorPayload(data: unknown): Promise<BaseResponse | undefined> {
+  if (!(data instanceof Blob)) return undefined
+  if (!data.type || data.type.includes('json') || data.type.includes('text')) {
+    try {
+      const text = await data.text()
+      return JSON.parse(text) as BaseResponse
+    } catch {
+      return undefined
+    }
+  }
+  return undefined
+}
+
 axiosInstance.interceptors.response.use(
   (response: AxiosResponse<BaseResponse>) => {
+    if (response.config.responseType === 'blob' || response.data instanceof Blob) {
+      return response
+    }
     if (response.data.code < 200 || response.data.code >= 300) throw toHttpError(response)
     return response
   },
   async (error) => {
     const response = error.response as AxiosResponse<BaseResponse> | undefined
+    if (response?.data instanceof Blob) {
+      const parsed = await parseBlobErrorPayload(response.data)
+      if (parsed) response.data = parsed
+    }
     const config = error.config as ExtendedAxiosRequestConfig | undefined
     const key = response?.data?.error?.key
     const canRefresh =
@@ -106,9 +128,7 @@ axiosInstance.interceptors.response.use(
         'REFRESH_REUSED',
         'REFRESH_REUSE_DETECTED',
         'USER_DISABLED',
-        'TOKEN_INVALID',
-        'CSRF_INVALID',
-        'CSRF_REJECTED'
+        'TOKEN_INVALID'
       ].includes(key || '')
     ) {
       useUserStore().logOut()

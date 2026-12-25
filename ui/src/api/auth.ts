@@ -36,8 +36,28 @@ export function fetchRegister(data: LoginParams) {
   return request.post<void>({ url: '/api/v1/auth/register', data, skipAuthRefresh: true })
 }
 
+export interface ActiveSessionItem {
+  id: string
+  ipAddress: string
+  userAgent: string
+  createdAt: string
+  expiresAt: string
+  isCurrent: boolean
+}
+
+export interface UpdateProfileParams {
+  displayName: string
+  email?: string
+  phone?: string
+  avatar?: string
+}
+
 export function fetchGetUserInfo() {
   return request.get<Api.Auth.UserInfo>({ url: '/api/v1/auth/me' })
+}
+
+export function fetchUpdateProfile(data: UpdateProfileParams) {
+  return request.put<Api.Auth.UserInfo>({ url: '/api/v1/auth/me', data })
 }
 
 export function fetchGetUserRoutes() {
@@ -46,4 +66,12 @@ export function fetchGetUserRoutes() {
 
 export function fetchChangePassword(data: { currentPassword: string; newPassword: string }) {
   return request.put<void>({ url: '/api/v1/auth/me/password', data })
+}
+
+export function fetchActiveSessions() {
+  return request.get<ActiveSessionItem[]>({ url: '/api/v1/auth/sessions' })
+}
+
+export function fetchRevokeSession(id: string) {
+  return request.del<{ id: string }>({ url: `/api/v1/auth/sessions/${encodeURIComponent(id)}` })
 }

@@ -30,15 +30,16 @@
 
 | 资源 | 路径 |
 | --- | --- |
-| 登录、刷新、登出、当前用户和动态路由 | `/api/v1/auth/*` |
+| 登录、刷新、登出、个人资料、活跃会话和动态路由 | `/api/v1/auth/*`（含 `PUT /me`、`GET/DELETE /sessions`） |
 | 用户 | `/api/v1/users` |
 | 角色及双页签权限 | `/api/v1/roles` |
 | 部门 | `/api/v1/departments` |
 | 菜单和组件白名单 | `/api/v1/menus`、`/api/v1/menu-components` |
 | API 资源发现与同步 | `/api/v1/api-resources` |
-| 操作日志 | `/api/v1/operation-logs` |
+| 操作日志（默认仅记写操作） | `/api/v1/operation-logs` |
 | 系统设置 | `/api/v1/system/settings` |
-| 业务字典读取 | `/api/v1/dictionaries/:code` |
+| 业务字典管理与读取 | `/api/v1/dictionary-types`、`/api/v1/dictionaries/:code` |
+| 业务文件管理 | `/api/v1/files`（上传/列表/下载/删除） |
 | 公开品牌设置 | `/api/v1/public/system-settings` |
 
 角色菜单权限和 API 权限独立保存。读取权限时返回各自的 version/ETag；写入必须携带对应 `If-Match`，冲突返回 HTTP 409，不会覆盖另一个页签的修改。

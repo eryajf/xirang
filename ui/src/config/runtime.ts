@@ -17,7 +17,21 @@ export interface PublicSystemSettings {
 
 const localeMap = { 'zh-CN': 'zh', 'en-US': 'en' } as const
 
-export function applySystemSettings(settings: PublicSystemSettings): void {
+function hasPersistedLanguagePreference(): boolean {
+  try {
+    const raw = localStorage.getItem('user')
+    if (!raw) return false
+    const parsed = JSON.parse(raw) as { language?: string }
+    return Boolean(parsed?.language)
+  } catch {
+    return false
+  }
+}
+
+export function applySystemSettings(
+  settings: PublicSystemSettings,
+  options: { forceLocale?: boolean } = {}
+): void {
   Object.assign(AppConfig.systemInfo, {
     name: settings.siteName || AppConfig.systemInfo.name,
     shortName: settings.siteShortName,
@@ -42,7 +56,9 @@ export function applySystemSettings(settings: PublicSystemSettings): void {
   }
 
   const locale = localeMap[settings.defaultLocale]
-  if (locale) (i18n.global.locale as { value: string }).value = locale
+  if (locale && (options.forceLocale || !hasPersistedLanguagePreference())) {
+    ;(i18n.global.locale as { value: string }).value = locale
+  }
   document.title = settings.siteName || 'XiRang'
 }
 

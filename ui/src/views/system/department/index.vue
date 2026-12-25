@@ -9,8 +9,25 @@
       </template>
     </SystemPageHeader>
 
+    <ElCard class="system-filter-card">
+      <ElForm class="system-filter-form" inline @submit.prevent>
+        <ElFormItem label="关键词">
+          <ElInput v-model="query.keyword" clearable placeholder="部门名称、编码或负责人" />
+        </ElFormItem>
+        <ElFormItem label="状态">
+          <ElSelect v-model="query.status" clearable placeholder="全部状态" style="width: 130px">
+            <ElOption label="启用" value="ENABLED" />
+            <ElOption label="停用" value="DISABLED" />
+          </ElSelect>
+        </ElFormItem>
+        <ElFormItem class="system-filter-actions">
+          <ElButton @click="resetFilter">重置</ElButton>
+        </ElFormItem>
+      </ElForm>
+    </ElCard>
+
     <ElCard class="system-table-card">
-      <ElTable v-loading="loading" :data="departments" row-key="id" default-expand-all>
+      <ElTable v-loading="loading" :data="displayDepartments" row-key="id" default-expand-all>
         <ElTableColumn prop="name" label="部门名称" min-width="180" />
         <ElTableColumn prop="code" label="编码" min-width="140" />
         <ElTableColumn prop="leader" label="负责人" min-width="120" />
@@ -42,15 +59,23 @@
     </ElCard>
 
     <ElDialog v-model="visible" class="system-dialog" :title="form.id ? '编辑部门' : '新增部门'">
-      <ElForm label-width="90px">
-        <ElFormItem label="上级部门">
+      <ElForm ref="deptFormRef" :model="form" :rules="deptRules" label-width="90px">
+        <ElFormItem label="上级部门" prop="parentId">
           <ElTreeSelect v-model="form.parentId" :data="parentOptions" clearable check-strictly />
         </ElFormItem>
-        <ElFormItem label="部门名称" required><ElInput v-model="form.name" /></ElFormItem>
-        <ElFormItem label="部门编码" required><ElInput v-model="form.code" /></ElFormItem>
-        <ElFormItem label="负责人"><ElInput v-model="form.leader" /></ElFormItem>
-        <ElFormItem label="排序"><ElInputNumber v-model="form.sort" :min="0" /></ElFormItem>
-        <ElFormItem label="状态">
+        <ElFormItem label="部门名称" prop="name">
+          <ElInput v-model="form.name" />
+        </ElFormItem>
+        <ElFormItem label="部门编码" prop="code">
+          <ElInput v-model="form.code" :disabled="Boolean(form.id)" />
+        </ElFormItem>
+        <ElFormItem label="负责人" prop="leader">
+          <ElInput v-model="form.leader" />
+        </ElFormItem>
+        <ElFormItem label="排序" prop="sort">
+          <ElInputNumber v-model="form.sort" :min="0" />
+        </ElFormItem>
+        <ElFormItem label="状态" prop="status">
           <ElRadioGroup v-model="form.status">
             <ElRadio value="ENABLED">启用</ElRadio>
             <ElRadio value="DISABLED">停用</ElRadio>
@@ -81,7 +106,7 @@
     type DepartmentItem
   } from '@/api/system-manage'
   import SystemPageHeader from '@/components/business/system-page-header/index.vue'
-  import { ElMessageBox } from 'element-plus'
+  import { ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
 
   defineOptions({ name: 'SystemDepartment' })
 
@@ -89,6 +114,12 @@
   const loading = ref(false)
   const saving = ref(false)
   const visible = ref(false)
+  const deptFormRef = ref<FormInstance>()
+  const query = reactive({ keyword: '', status: '' })
+  const deptRules: FormRules = {
+    name: [{ required: true, message: '请输入部门名称', trigger: 'blur' }],
+    code: [{ required: true, message: '请输入部门编码', trigger: 'blur' }]
+  }
   const emptyForm = () => ({
     id: 0,
     parentId: undefined as number | undefined,
@@ -110,6 +141,29 @@
         }))
     return map(departments.value)
   })
+  const displayDepartments = computed(() => {
+    const keyword = query.keyword.trim().toLowerCase()
+    const filter = (items: DepartmentItem[]): DepartmentItem[] => {
+      const result: DepartmentItem[] = []
+      for (const item of items) {
+        const children = item.children ? filter(item.children) : []
+        const keywordMatch =
+          !keyword ||
+          [item.name, item.code, item.leader]
+            .filter(Boolean)
+            .some((value) => String(value).toLowerCase().includes(keyword))
+        const selfMatch = keywordMatch && (!query.status || item.status === query.status)
+        if (selfMatch || children.length) result.push({ ...item, children })
+      }
+      return result
+    }
+    return filter(departments.value)
+  })
+
+  function resetFilter() {
+    query.keyword = ''
+    query.status = ''
+  }
 
   async function load() {
     loading.value = true
@@ -123,10 +177,12 @@
   function openEditor(row?: DepartmentItem, parentId?: number) {
     Object.assign(form, emptyForm(), row || {}, { parentId: parentId ?? row?.parentId })
     visible.value = true
+    void nextTick(() => deptFormRef.value?.clearValidate())
   }
 
   async function save() {
-    if (!form.name || !form.code) return ElMessage.warning('请填写名称和编码')
+    const valid = await deptFormRef.value?.validate().catch(() => false)
+    if (!valid) return
     saving.value = true
     try {
       if (form.id) await updateDepartment(form.id, form)
@@ -140,8 +196,13 @@
   }
 
   async function remove(row: DepartmentItem) {
-    await ElMessageBox.confirm(`确定删除部门“${row.name}”吗？`, '删除确认')
+    try {
+      await ElMessageBox.confirm(`确定删除部门“${row.name}”吗？`, '删除确认', { type: 'warning' })
+    } catch {
+      return
+    }
     await deleteDepartment(row.id)
+    ElMessage.success('删除成功')
     await load()
   }
 

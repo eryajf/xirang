@@ -31,12 +31,6 @@ export const staticRoutes: AppRouteRecordRaw[] = [
     meta: { title: 'menus.register.title', isHideTab: true }
   },
   {
-    path: '/auth/forget-password',
-    name: 'ForgetPassword',
-    component: () => import('@views/auth/forget-password/index.vue'),
-    meta: { title: 'menus.forgetPassword.title', isHideTab: true }
-  },
-  {
     path: '/403',
     name: 'Exception403',
     component: () => import('@views/exception/403/index.vue'),

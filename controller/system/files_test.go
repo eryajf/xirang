@@ -10,12 +10,12 @@ import (
 
 func TestStoreBusinessFile(t *testing.T) {
 	directory := t.TempDir()
-	contentType, stored, err := storeBusinessFile(directory, bytes.NewBufferString("hello file"), "report.txt")
+	contentType, stored, written, err := storeBusinessFile(directory, bytes.NewBufferString("hello file"), "report.txt")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if contentType == "" || filepath.Ext(stored) != ".txt" {
-		t.Fatalf("unexpected stored file metadata: %q %q", contentType, stored)
+	if contentType == "" || filepath.Ext(stored) != ".txt" || written != int64(len("hello file")) {
+		t.Fatalf("unexpected stored file metadata: %q %q %d", contentType, stored, written)
 	}
 	content, err := os.ReadFile(filepath.Join(directory, stored))
 	if err != nil || string(content) != "hello file" {
@@ -25,7 +25,7 @@ func TestStoreBusinessFile(t *testing.T) {
 
 func TestStoreBusinessFileRejectsLargeInput(t *testing.T) {
 	directory := t.TempDir()
-	_, _, err := storeBusinessFile(directory, bytes.NewReader(make([]byte, maxBusinessFile+1)), "large.bin")
+	_, _, _, err := storeBusinessFile(directory, bytes.NewReader(make([]byte, maxBusinessFile+1)), "large.bin")
 	if !errors.Is(err, errBusinessFileTooLarge) {
 		t.Fatalf("expected size error, got %v", err)
 	}

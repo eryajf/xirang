@@ -108,6 +108,21 @@ export const systemRoutes: AppRouteRecord = {
       }
     },
     {
+      path: 'file',
+      name: 'SystemFile',
+      component: '/system/file',
+      meta: {
+        title: '文件管理',
+        icon: 'ri:folder-3-line',
+        keepAlive: true,
+        authList: [
+          { title: '上传文件', authMark: 'file:upload' },
+          { title: '下载文件', authMark: 'file:download' },
+          { title: '删除文件', authMark: 'file:delete' }
+        ]
+      }
+    },
+    {
       path: 'log',
       name: 'SystemOperationLog',
       component: '/system/operation-log',

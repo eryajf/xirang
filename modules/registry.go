@@ -9,6 +9,7 @@ import (
 	"sync"
 
 	"github.com/eryajf/xirang/public/module"
+	"gorm.io/gorm"
 )
 
 var registry = struct {
@@ -30,8 +31,28 @@ func Register(definition module.Definition) {
 	registry.definitions[definition.Name] = definition
 }
 
+// MigrateAll runs every compiled module's optional schema migration in stable
+// name order after core platform migrations succeed.
+func MigrateAll(db *gorm.DB) error {
+	for _, definition := range sortedDefinitions() {
+		if definition.Migrate == nil {
+			continue
+		}
+		if err := definition.Migrate(db); err != nil {
+			return fmt.Errorf("migrate module %q: %w", definition.Name, err)
+		}
+	}
+	return nil
+}
+
 // RegisterAll contributes every compiled module in stable name order.
 func RegisterAll(registrar module.Registrar) {
+	for _, definition := range sortedDefinitions() {
+		definition.Register(registrar)
+	}
+}
+
+func sortedDefinitions() []module.Definition {
 	registry.RLock()
 	definitions := make([]module.Definition, 0, len(registry.definitions))
 	for _, definition := range registry.definitions {
@@ -39,9 +60,7 @@ func RegisterAll(registrar module.Registrar) {
 	}
 	registry.RUnlock()
 	sort.Slice(definitions, func(left, right int) bool { return definitions[left].Name < definitions[right].Name })
-	for _, definition := range definitions {
-		definition.Register(registrar)
-	}
+	return definitions
 }
 
 // Names returns the compiled module identifiers in stable order. It is useful

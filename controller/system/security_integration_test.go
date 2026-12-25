@@ -60,7 +60,7 @@ func authenticatedRequest(app *App, method, path string, body any, login loginRe
 func performBody(body any) *bytes.Reader { data, _ := json.Marshal(body); return bytes.NewReader(data) }
 
 func TestPasswordChangeRevokesExistingSessions(t *testing.T) {
-	app := newTestApp(t)
+	app := newCoreTestApp(t)
 	login := loginAs(t, app, "admin", "Admin@123456")
 	response := authenticatedRequest(app, http.MethodPut, "/api/v1/auth/me/password", map[string]string{
 		"currentPassword": "Admin@123456",
@@ -81,7 +81,7 @@ func TestPasswordChangeRevokesExistingSessions(t *testing.T) {
 }
 
 func TestLoginRateLimitBlocksRepeatedCredentialAttempts(t *testing.T) {
-	app := newTestApp(t)
+	app := newCoreTestApp(t)
 	key := "192.0.2.1|admin"
 	app.loginAttempts[key] = make([]time.Time, 10)
 	for i := range app.loginAttempts[key] {
@@ -98,7 +98,7 @@ func TestLoginRateLimitBlocksRepeatedCredentialAttempts(t *testing.T) {
 }
 
 func TestUserCenterRouteIsAvailableWithoutSystemMenuPermission(t *testing.T) {
-	app := newTestApp(t)
+	app := newCoreTestApp(t)
 	role := Role{Code: "plain_user", Name: "Plain User", Status: "ENABLED", MenuPermissionVersion: 1, APIPermissionVersion: 1}
 	if err := app.db.Create(&role).Error; err != nil {
 		t.Fatal(err)
@@ -125,7 +125,7 @@ func TestUserCenterRouteIsAvailableWithoutSystemMenuPermission(t *testing.T) {
 }
 
 func TestAuditFailureRollsBackSuccessfulBusinessWrite(t *testing.T) {
-	app := newTestApp(t)
+	app := newCoreTestApp(t)
 	login := loginAs(t, app, "admin", "Admin@123456")
 	if err := app.db.Exec("CREATE TRIGGER reject_audit BEFORE INSERT ON operation_logs BEGIN SELECT RAISE(FAIL, 'audit unavailable'); END").Error; err != nil {
 		t.Fatal(err)
@@ -142,7 +142,7 @@ func TestAuditFailureRollsBackSuccessfulBusinessWrite(t *testing.T) {
 }
 
 func TestAuthenticatedMutationRequiresCSRFAndTrustedOrigin(t *testing.T) {
-	app := newTestApp(t)
+	app := newCoreTestApp(t)
 	login := loginAs(t, app, "admin", "Admin@123456")
 	request := httptest.NewRequest(http.MethodPatch, "/api/v1/users/1/status", performBody(map[string]string{"status": "ENABLED"}))
 	request.Header.Set("Content-Type", "application/json")
@@ -155,7 +155,7 @@ func TestAuthenticatedMutationRequiresCSRFAndTrustedOrigin(t *testing.T) {
 }
 
 func TestNonSuperCannotAssignOrRemoveSuperRole(t *testing.T) {
-	app := newTestApp(t)
+	app := newCoreTestApp(t)
 	hash, _ := hashPassword("Manager@123456")
 	managerRole := Role{Code: "manager", Name: "Manager", Status: "ENABLED", MenuPermissionVersion: 1, APIPermissionVersion: 1}
 	if err := app.db.Create(&managerRole).Error; err != nil {
@@ -209,7 +209,7 @@ func TestNonSuperCannotAssignOrRemoveSuperRole(t *testing.T) {
 }
 
 func TestCreateUserCannotAssignRolesInlineWithoutPermission(t *testing.T) {
-	app := newTestApp(t)
+	app := newCoreTestApp(t)
 	hash, _ := hashPassword("Creator@123456")
 	creatorRole := Role{Code: "creator", Name: "Creator", Status: "ENABLED", MenuPermissionVersion: 1, APIPermissionVersion: 1}
 	privilegedRole := Role{Code: "privileged", Name: "Privileged", Status: "ENABLED", MenuPermissionVersion: 1, APIPermissionVersion: 1}
@@ -251,7 +251,7 @@ func TestCreateUserCannotAssignRolesInlineWithoutPermission(t *testing.T) {
 }
 
 func TestUserResourceOperationsRespectDataScope(t *testing.T) {
-	app := newTestApp(t)
+	app := newCoreTestApp(t)
 	hash, _ := hashPassword("ScopedManager@123")
 	role := Role{Code: "scoped_manager", Name: "Scoped Manager", Status: "ENABLED", DataScope: "SELF", MenuPermissionVersion: 1, APIPermissionVersion: 1}
 	if err := app.db.Create(&role).Error; err != nil {
@@ -294,7 +294,7 @@ func TestUserResourceOperationsRespectDataScope(t *testing.T) {
 }
 
 func TestNonSuperCannotChangeRolePermissions(t *testing.T) {
-	app := newTestApp(t)
+	app := newCoreTestApp(t)
 	hash, _ := hashPassword("PermissionManager@123")
 	role := Role{Code: "permission_manager", Name: "Permission Manager", Status: "ENABLED", DataScope: "ALL", MenuPermissionVersion: 1, APIPermissionVersion: 1}
 	if err := app.db.Create(&role).Error; err != nil {
@@ -327,7 +327,7 @@ func TestNonSuperCannotChangeRolePermissions(t *testing.T) {
 }
 
 func TestNonSuperCannotAssignBroaderRoleToSelf(t *testing.T) {
-	app := newTestApp(t)
+	app := newCoreTestApp(t)
 	hash, _ := hashPassword("RoleAssigner@123")
 	assignerRole := Role{Code: "role_assigner", Name: "Role Assigner", Status: "ENABLED", DataScope: "SELF", MenuPermissionVersion: 1, APIPermissionVersion: 1}
 	elevatedRole := Role{Code: "elevated_role", Name: "Elevated Role", Status: "ENABLED", DataScope: "ALL", MenuPermissionVersion: 1, APIPermissionVersion: 1}
@@ -371,7 +371,7 @@ func TestNonSuperCannotAssignBroaderRoleToSelf(t *testing.T) {
 }
 
 func TestAdminCreatesUserAndRolesAtomically(t *testing.T) {
-	app := newTestApp(t)
+	app := newCoreTestApp(t)
 	login := loginAs(t, app, "admin", "Admin@123456")
 	role := Role{Code: "atomic_user_role", Name: "Atomic User Role", Status: "ENABLED", MenuPermissionVersion: 1, APIPermissionVersion: 1}
 	if err := app.db.Create(&role).Error; err != nil {
@@ -410,7 +410,7 @@ func TestAdminCreatesUserAndRolesAtomically(t *testing.T) {
 }
 
 func TestAuthorizationSnapshotSwapsAfterRoleGrant(t *testing.T) {
-	app := newTestApp(t)
+	app := newCoreTestApp(t)
 	adminLogin := loginAs(t, app, "admin", "Admin@123456")
 	role := Role{Code: "snapshot_reader", Name: "Snapshot Reader", Status: "ENABLED", MenuPermissionVersion: 1, APIPermissionVersion: 1}
 	if err := app.db.Create(&role).Error; err != nil {
@@ -454,7 +454,7 @@ func TestAuthorizationSnapshotSwapsAfterRoleGrant(t *testing.T) {
 }
 
 func TestPurgeLogsRequiresExplicitConfirmation(t *testing.T) {
-	app := newTestApp(t)
+	app := newCoreTestApp(t)
 	login := loginAs(t, app, "admin", "Admin@123456")
 	response := authenticatedRequest(app, http.MethodDelete, "/api/v1/operation-logs/purge?before=2026-01-01T00:00:00Z", nil, login)
 	if response.Code != http.StatusBadRequest || !strings.Contains(response.Body.String(), "PURGE_CONFIRMATION_REQUIRED") {
@@ -463,7 +463,7 @@ func TestPurgeLogsRequiresExplicitConfirmation(t *testing.T) {
 }
 
 func TestSystemRolePermissionsCannotBeModified(t *testing.T) {
-	app := newTestApp(t)
+	app := newCoreTestApp(t)
 	login := loginAs(t, app, "admin", "Admin@123456")
 	var role Role
 	if err := app.db.Where("code = ?", "super_admin").First(&role).Error; err != nil {
@@ -511,7 +511,7 @@ func TestSystemRolePermissionsCannotBeModified(t *testing.T) {
 }
 
 func TestButtonPermissionRequiresParentPageAndMenuTypeIsImmutable(t *testing.T) {
-	app := newTestApp(t)
+	app := newCoreTestApp(t)
 	login := loginAs(t, app, "admin", "Admin@123456")
 	role := Role{Code: "button_parent_test", Name: "Button Parent Test", Status: "ENABLED", MenuPermissionVersion: 1, APIPermissionVersion: 1}
 	if err := app.db.Create(&role).Error; err != nil {
@@ -568,7 +568,7 @@ func TestButtonPermissionRequiresParentPageAndMenuTypeIsImmutable(t *testing.T) 
 }
 
 func TestDisabledMenuAncestorHidesDescendantsAndInvalidatesTheirUsers(t *testing.T) {
-	app := newTestApp(t)
+	app := newCoreTestApp(t)
 	var directory, page Menu
 	if err := app.db.Where("name = ?", "System").First(&directory).Error; err != nil {
 		t.Fatal(err)
@@ -608,7 +608,7 @@ func TestDisabledMenuAncestorHidesDescendantsAndInvalidatesTheirUsers(t *testing
 }
 
 func TestConcurrentPermissionETagHasSingleWinnerAndReturnsLatestVersion(t *testing.T) {
-	app := newTestApp(t)
+	app := newCoreTestApp(t)
 	login := loginAs(t, app, "admin", "Admin@123456")
 	role := Role{Code: "etag_concurrency", Name: "ETag Concurrency", Status: "ENABLED", MenuPermissionVersion: 1, APIPermissionVersion: 1}
 	if err := app.db.Create(&role).Error; err != nil {
@@ -654,7 +654,7 @@ func TestConcurrentPermissionETagHasSingleWinnerAndReturnsLatestVersion(t *testi
 }
 
 func TestRoleAPIPermissionSavePreservesNonAssignableHistory(t *testing.T) {
-	app := newTestApp(t)
+	app := newCoreTestApp(t)
 	login := loginAs(t, app, "admin", "Admin@123456")
 	role := Role{Code: "api_history_test", Name: "API History Test", Status: "ENABLED", MenuPermissionVersion: 1, APIPermissionVersion: 1}
 	if err := app.db.Create(&role).Error; err != nil {
@@ -697,7 +697,7 @@ func TestRoleAPIPermissionSavePreservesNonAssignableHistory(t *testing.T) {
 }
 
 func TestConcurrentRefreshHasSingleWinnerAndReuseRevokesFamily(t *testing.T) {
-	app := newTestApp(t)
+	app := newCoreTestApp(t)
 	login := loginAs(t, app, "admin", "Admin@123456")
 	responses := make([]*httptest.ResponseRecorder, 2)
 	var wait sync.WaitGroup
@@ -735,7 +735,7 @@ func TestConcurrentRefreshHasSingleWinnerAndReuseRevokesFamily(t *testing.T) {
 }
 
 func TestDatabaseConstraintsAreEnforced(t *testing.T) {
-	app := newTestApp(t)
+	app := newCoreTestApp(t)
 	if err := app.db.Create(&UserRole{UserID: 999999, RoleID: 999999}).Error; err == nil {
 		t.Fatal("missing user_roles foreign keys")
 	}
@@ -759,7 +759,7 @@ func TestDatabaseConstraintsAreEnforced(t *testing.T) {
 }
 
 func TestMenuUpdatePreservesArtMetadata(t *testing.T) {
-	app := newTestApp(t)
+	app := newCoreTestApp(t)
 	login := loginAs(t, app, "admin", "Admin@123456")
 	var console Menu
 	if err := app.db.Where("name = ?", "Console").First(&console).Error; err != nil {
@@ -804,7 +804,7 @@ func TestMenuUpdatePreservesArtMetadata(t *testing.T) {
 }
 
 func TestPanickingMutationRollsBackAuditsAndReleasesDatabase(t *testing.T) {
-	app := newTestApp(t)
+	app := newCoreTestApp(t)
 	writeSucceeded := false
 	rollbackActionRan := false
 	app.register(RouteMeta{Method: http.MethodPost, Path: "/api/v1/test/panic", Code: "test.panic", Name: "panic transaction test", Group: "test", AccessType: AccessPublic}, func(c *gin.Context) {

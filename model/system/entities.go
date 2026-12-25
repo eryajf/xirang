@@ -161,12 +161,12 @@ type SystemAsset struct {
 	global.BaseModel
 	Kind         string `json:"kind" gorm:"size:16;index;not null"`
 	OriginalName string `json:"originalName" gorm:"size:255;not null"`
-	StoredName   string `json:"storedName" gorm:"size:255;uniqueIndex;not null"`
+	StoredName   string `json:"-" gorm:"size:255;uniqueIndex;not null"`
 	ContentType  string `json:"contentType" gorm:"size:64;not null"`
 	Size         int64  `json:"size" gorm:"not null"`
 	URL          string `json:"url" gorm:"size:512;not null"`
-	UploadedBy   uint   `json:"uploadedBy"`
-	Uploader     User   `json:"-" gorm:"foreignKey:UploadedBy;constraint:OnUpdate:CASCADE,OnDelete:RESTRICT;"`
+	UploadedBy   *uint  `json:"uploadedBy" gorm:"index"`
+	Uploader     *User  `json:"-" gorm:"foreignKey:UploadedBy;constraint:OnUpdate:CASCADE,OnDelete:SET NULL;"`
 }
 
 // DictionaryType and DictionaryItem provide a small, application-neutral

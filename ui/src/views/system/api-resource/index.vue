@@ -5,17 +5,16 @@
         <ElButton v-auth="'api:reconcile'" type="primary" :loading="syncing" @click="sync">
           发现并同步
         </ElButton>
-        <ElButton :loading="loading" @click="load">刷新</ElButton>
       </template>
     </SystemPageHeader>
 
-    <ElCard class="system-filter-card">
-      <ElForm class="system-filter-form" inline @submit.prevent="search">
+    <ElCard v-show="showSearchBar" class="system-filter-card">
+      <ElForm class="system-filter-form" inline @submit.prevent="handleSearch">
         <ElFormItem label="关键词">
-          <ElInput v-model="query.keyword" clearable placeholder="名称或路径" />
+          <ElInput v-model="searchForm.keyword" clearable placeholder="名称或路径" />
         </ElFormItem>
         <ElFormItem label="访问类型">
-          <ElSelect v-model="query.accessType" clearable style="width: 160px">
+          <ElSelect v-model="searchForm.accessType" clearable style="width: 160px">
             <ElOption
               v-for="item in accessTypeOptions"
               :key="item.value"
@@ -25,7 +24,7 @@
           </ElSelect>
         </ElFormItem>
         <ElFormItem label="生命周期">
-          <ElSelect v-model="query.lifecycle" clearable style="width: 160px">
+          <ElSelect v-model="searchForm.lifecycle" clearable style="width: 160px">
             <ElOption
               v-for="item in lifecycleOptions"
               :key="item.value"
@@ -36,49 +35,26 @@
         </ElFormItem>
         <ElFormItem class="system-filter-actions">
           <ElButton type="primary" native-type="submit">查询</ElButton>
+          <ElButton @click="handleReset">重置</ElButton>
         </ElFormItem>
       </ElForm>
     </ElCard>
 
     <ElCard class="system-table-card">
-      <ElTable v-loading="loading" :data="page.records">
-        <ElTableColumn prop="group" label="分组" width="120" />
-        <ElTableColumn prop="name" label="名称" min-width="160" />
-        <ElTableColumn prop="method" label="方法" width="90">
-          <template #default="{ row }">
-            <ElTag :type="methodTagType(row.method)">{{ row.method }}</ElTag>
-          </template>
-        </ElTableColumn>
-        <ElTableColumn prop="path" label="路径" min-width="240" />
-        <ElTableColumn prop="accessType" label="访问类型" width="140">
-          <template #default="{ row }">
-            <ElTag :type="accessTypeTagType(row.accessType)">
-              {{ accessTypeLabel(row.accessType) }}
-            </ElTag>
-          </template>
-        </ElTableColumn>
-        <ElTableColumn prop="lifecycle" label="生命周期" width="130">
-          <template #default="{ row }">
-            <ElTag :type="lifecycleTagType(row.lifecycle)">
-              {{ lifecycleLabel(row.lifecycle) }}
-            </ElTag>
-          </template>
-        </ElTableColumn>
-        <ElTableColumn label="操作" width="90" fixed="right">
-          <template #default="{ row }">
-            <ElButton v-auth="'api:update'" link type="primary" @click="openEditor(row)">
-              维护
-            </ElButton>
-          </template>
-        </ElTableColumn>
-      </ElTable>
-      <ElPagination
-        v-model:current-page="query.current"
-        v-model:page-size="query.size"
-        class="system-pagination"
-        :total="page.total"
-        layout="total, sizes, prev, pager, next"
-        @change="load"
+      <ArtTableHeader
+        v-model:columns="columnChecks"
+        v-model:showSearchBar="showSearchBar"
+        :loading="loading"
+        @refresh="refreshData"
+      />
+      <ArtTable
+        :loading="loading"
+        :data="data"
+        :columns="columns"
+        :pagination="pagination"
+        row-key="id"
+        @pagination:size-change="handleSizeChange"
+        @pagination:current-change="handleCurrentChange"
       />
     </ElCard>
 
@@ -103,6 +79,12 @@
         </ElFormItem>
         <ElFormItem v-if="form.accessType === 'PERMISSIONED'" label="状态">
           <ElSelect v-model="form.lifecycle">
+            <ElOption
+              v-if="form.lifecycle === 'PENDING_REVIEW'"
+              label="待审核"
+              value="PENDING_REVIEW"
+              disabled
+            />
             <ElOption label="启用" value="ACTIVE" />
             <ElOption label="停用" value="DISABLED" />
           </ElSelect>
@@ -157,6 +139,8 @@
 </template>
 
 <script setup lang="ts">
+  import { h } from 'vue'
+  import { ElButton, ElTag } from 'element-plus'
   import {
     fetchApiResource,
     fetchApiResources,
@@ -169,6 +153,8 @@
     type RoleItem
   } from '@/api/system-manage'
   import SystemPageHeader from '@/components/business/system-page-header/index.vue'
+  import { useAuth } from '@/hooks/core/useAuth'
+  import { useTable } from '@/hooks/core/useTable'
   import {
     buildPreviewSections,
     previewChangeCount as countPreviewChanges
@@ -178,6 +164,8 @@
 
   type TagType = 'primary' | 'success' | 'warning' | 'info' | 'danger'
 
+  const { hasAuth } = useAuth()
+  const showSearchBar = ref(true)
   const accessTypeLabels: Record<ApiResourceItem['accessType'], string> = {
     PUBLIC: '公开访问',
     AUTHENTICATED: '登录可用',
@@ -199,9 +187,7 @@
     value,
     label
   }))
-  const query = reactive({ keyword: '', accessType: '', lifecycle: '', current: 1, size: 20 })
-  const page = reactive({ records: [] as ApiResourceItem[], total: 0 })
-  const loading = ref(false)
+  const searchForm = reactive({ keyword: '', accessType: '', lifecycle: '' })
   const syncing = ref(false)
   const saving = ref(false)
   const visible = ref(false)
@@ -258,20 +244,81 @@
     return lifecycleLabels[lifecycle]
   }
 
-  async function load() {
-    loading.value = true
-    try {
-      const result = await fetchApiResources(query)
-      page.records = result.records
-      page.total = result.total
-    } finally {
-      loading.value = false
+  const {
+    columns,
+    columnChecks,
+    data,
+    loading,
+    pagination,
+    getData,
+    replaceSearchParams,
+    resetSearchParams,
+    handleSizeChange,
+    handleCurrentChange,
+    refreshData
+  } = useTable({
+    core: {
+      apiFn: fetchApiResources,
+      apiParams: { current: 1, size: 20 },
+      columnsFactory: () => [
+        { prop: 'group', label: '分组', width: 120 },
+        { prop: 'name', label: '名称', minWidth: 160 },
+        {
+          prop: 'method',
+          label: '方法',
+          width: 90,
+          formatter: (row: ApiResourceItem) =>
+            h(ElTag, { type: methodTagType(row.method) }, () => row.method)
+        },
+        { prop: 'path', label: '路径', minWidth: 240, showOverflowTooltip: true },
+        {
+          prop: 'accessType',
+          label: '访问类型',
+          width: 130,
+          formatter: (row: ApiResourceItem) =>
+            h(ElTag, { type: accessTypeTagType(row.accessType) }, () =>
+              accessTypeLabel(row.accessType)
+            )
+        },
+        {
+          prop: 'lifecycle',
+          label: '生命周期',
+          width: 120,
+          formatter: (row: ApiResourceItem) =>
+            h(ElTag, { type: lifecycleTagType(row.lifecycle) }, () => lifecycleLabel(row.lifecycle))
+        },
+        {
+          prop: 'operation',
+          label: '操作',
+          width: 90,
+          fixed: 'right',
+          formatter: (row: ApiResourceItem) =>
+            hasAuth('api:update')
+              ? h(
+                  ElButton,
+                  { link: true, type: 'primary', onClick: () => openEditor(row) },
+                  () => '维护'
+                )
+              : null
+        }
+      ]
     }
+  })
+
+  function handleSearch() {
+    replaceSearchParams({
+      keyword: searchForm.keyword.trim() || undefined,
+      accessType: searchForm.accessType || undefined,
+      lifecycle: searchForm.lifecycle || undefined
+    })
+    void getData()
   }
 
-  function search() {
-    query.current = 1
-    void load()
+  function handleReset() {
+    searchForm.keyword = ''
+    searchForm.accessType = ''
+    searchForm.lifecycle = ''
+    resetSearchParams()
   }
 
   async function openEditor(row: ApiResourceItem) {
@@ -279,10 +326,12 @@
       fetchApiResource(row.id),
       roles.value.length
         ? Promise.resolve({ records: roles.value })
-        : fetchGetRoleList({ current: 1, size: 1000 })
+        : fetchGetRoleList({ current: 1, size: 1000 }, { showErrorMessage: false }).catch(() => ({
+            records: [] as RoleItem[]
+          }))
     ])
     Object.assign(form, detail.resource)
-    referencedRoleIds.value = detail.roleIds
+    referencedRoleIds.value = detail.roleIds || []
     roles.value = rolePage.records
     visible.value = true
   }
@@ -301,7 +350,7 @@
       })
       visible.value = false
       ElMessage.success('保存成功')
-      await load()
+      await refreshData()
     } finally {
       saving.value = false
     }
@@ -327,11 +376,9 @@
       await reconcileApis(preview.value.fingerprint)
       previewVisible.value = false
       ElMessage.success('API 同步完成')
-      await load()
+      await refreshData()
     } finally {
       syncing.value = false
     }
   }
-
-  onMounted(load)
 </script>

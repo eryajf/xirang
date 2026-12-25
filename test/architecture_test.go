@@ -7,7 +7,7 @@ import (
 )
 
 func TestRootLayerDirectoriesExist(t *testing.T) {
-	for _, directory := range []string{"config", "global", "model", "controller", "logic", "service", "routes", "middleware", "public", "migration", "example"} {
+	for _, directory := range []string{"cmd", "config", "global", "model", "controller", "routes", "middleware", "modules", "public", "migration"} {
 		info, err := os.Stat(filepath.Join("..", directory))
 		if err != nil || !info.IsDir() {
 			t.Fatalf("required root layer %q is missing", directory)

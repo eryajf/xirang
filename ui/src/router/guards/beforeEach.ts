@@ -70,6 +70,16 @@ let routeInitFailed = false
 // 路由初始化进行中标记，防止并发请求
 let routeInitInProgress = false
 
+// 延迟重置路由定时器，防止快速重新登录时误清刚注册的新路由
+let resetRouterTimer: ReturnType<typeof setTimeout> | null = null
+
+function cancelPendingRouterReset(): void {
+  if (resetRouterTimer !== null) {
+    clearTimeout(resetRouterTimer)
+    resetRouterTimer = null
+  }
+}
+
 /**
  * 获取 pendingLoading 状态
  */
@@ -95,6 +105,7 @@ export function getRouteInitFailed(): boolean {
  * 重置路由初始化状态（用于重新登录场景）
  */
 export function resetRouteInitState(): void {
+  cancelPendingRouterReset()
   routeInitFailed = false
   routeInitInProgress = false
 }
@@ -217,11 +228,11 @@ function handleLoginStatus(
     return true
   }
 
-  // 未登录且访问需要权限的页面，跳转到登录页并携带 redirect 参数
-  userStore.logOut()
+  // 未登录且访问需要权限的页面，直接重定向到登录页并携带 redirect 参数
   next({
     name: 'Login',
-    query: { redirect: to.fullPath }
+    query: { redirect: to.fullPath },
+    replace: true
   })
   return false
 }
@@ -264,6 +275,9 @@ async function handleDynamicRoutes(
   next: NavigationGuardNext,
   router: Router
 ): Promise<void> {
+  // 取消可能残留的登出延迟清理任务，避免清空刚注册的新路由
+  cancelPendingRouterReset()
+
   // 标记初始化进行中
   routeInitInProgress = true
 
@@ -385,7 +399,9 @@ async function fetchUserInfo(): Promise<void> {
  * 重置路由相关状态
  */
 export function resetRouterState(delay: number): void {
-  setTimeout(() => {
+  cancelPendingRouterReset()
+  resetRouterTimer = setTimeout(() => {
+    resetRouterTimer = null
     routeRegistry?.unregister()
     IframeRouteManager.getInstance().clear()
 
@@ -394,7 +410,8 @@ export function resetRouterState(delay: number): void {
     menuStore.setMenuList([])
 
     // 重置路由初始化状态，允许重新登录后再次初始化
-    resetRouteInitState()
+    routeInitFailed = false
+    routeInitInProgress = false
   }, delay)
 }
 

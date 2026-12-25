@@ -43,8 +43,11 @@ func (a *App) getAPIResource(c *gin.Context) {
 		notFoundOrInternal(c, err, "API resource")
 		return
 	}
-	var roleIDs []uint
-	a.dbFor(c).Model(&RoleAPIResource{}).Where("api_resource_id = ?", id).Pluck("role_id", &roleIDs)
+	roleIDs := make([]uint, 0)
+	if err := a.dbFor(c).Model(&RoleAPIResource{}).Where("api_resource_id = ?", id).Pluck("role_id", &roleIDs).Error; err != nil {
+		fail(c, 500, "INTERNAL", "query API resource roles failed")
+		return
+	}
 	ok(c, gin.H{"resource": item, "roleIds": roleIDs})
 }
 func (a *App) updateAPIResource(c *gin.Context) {
@@ -89,13 +92,9 @@ func (a *App) updateAPIResource(c *gin.Context) {
 				return err
 			}
 		}
-		if err := tx.Model(&item).Updates(map[string]any{"name": strings.TrimSpace(input.Name), "api_group": strings.TrimSpace(input.Group), "description": strings.TrimSpace(input.Description), "lifecycle": lifecycle}).Error; err != nil {
-			return err
-		}
-		if item.Lifecycle != lifecycle && lifecycle != "ACTIVE" {
-			return tx.Where("api_resource_id = ?", id).Delete(&RoleAPIResource{}).Error
-		}
-		return nil
+		// Keep historical role grants when disabling or returning an API to review;
+		// the authorization snapshot only permits ACTIVE permissioned resources.
+		return tx.Model(&item).Updates(map[string]any{"name": strings.TrimSpace(input.Name), "api_group": strings.TrimSpace(input.Group), "description": strings.TrimSpace(input.Description), "lifecycle": lifecycle}).Error
 	})
 	if err != nil {
 		conflictOrBad(c, err)
@@ -118,7 +117,7 @@ type reconcileChange struct {
 }
 
 func (a *App) reconcilePreview(c *gin.Context) {
-	changes, fingerprint, err := a.calculateReconcile()
+	changes, fingerprint, err := a.calculateReconcile(a.dbFor(c))
 	if err != nil {
 		fail(c, 500, "INTERNAL", "calculate API difference failed")
 		return
@@ -138,7 +137,7 @@ func (a *App) reconcilePreview(c *gin.Context) {
 				item.UpdatedAt = change.Stored.UpdatedAt
 			}
 		}
-		key := map[string]string{"ADDED": "added", "METADATA_CHANGED": "changed", "RESTORED": "restored", "OFFLINE": "offline"}[change.Kind]
+		key := map[string]string{"ADDED": "added", "METADATA_CHANGED": "changed", "MOVED": "changed", "RESTORED": "restored", "OFFLINE": "offline"}[change.Kind]
 		if item.AccessType == "UNCLASSIFIED" || key == "" {
 			key = "unclassified"
 		}
@@ -147,28 +146,40 @@ func (a *App) reconcilePreview(c *gin.Context) {
 	grouped["fingerprint"] = fingerprint
 	ok(c, grouped)
 }
-func (a *App) calculateReconcile() ([]reconcileChange, string, error) {
+func (a *App) calculateReconcile(db *gorm.DB) ([]reconcileChange, string, error) {
 	runtimeItems, fingerprint := a.routeSnapshot()
 	var stored []APIResource
-	if err := a.db.Find(&stored).Error; err != nil {
+	if err := db.Find(&stored).Error; err != nil {
 		return nil, "", err
 	}
 	runtimeByKey := map[string]APIResource{}
 	storedByKey := map[string]APIResource{}
+	storedByCode := map[string]APIResource{}
 	for _, item := range runtimeItems {
 		runtimeByKey[item.Method+" "+item.Path] = item
 	}
 	for _, item := range stored {
 		storedByKey[item.Method+" "+item.Path] = item
+		if item.Code != "" {
+			storedByCode[item.Code] = item
+		}
 	}
+	matchedStoredIDs := map[uint]bool{}
 	changes := []reconcileChange{}
 	for key, item := range runtimeByKey {
 		storedItem, exists := storedByKey[key]
 		if !exists {
+			if movedItem, moved := storedByCode[item.Code]; moved && !matchedStoredIDs[movedItem.ID] {
+				matchedStoredIDs[movedItem.ID] = true
+				copyRuntime, copyStored := item, movedItem
+				changes = append(changes, reconcileChange{Kind: "MOVED", Runtime: &copyRuntime, Stored: &copyStored})
+				continue
+			}
 			copyItem := item
 			changes = append(changes, reconcileChange{Kind: "ADDED", Runtime: &copyItem})
 			continue
 		}
+		matchedStoredIDs[storedItem.ID] = true
 		if storedItem.Lifecycle == "OFFLINE" {
 			copyRuntime, copyStored := item, storedItem
 			changes = append(changes, reconcileChange{Kind: "RESTORED", Runtime: &copyRuntime, Stored: &copyStored})
@@ -177,8 +188,8 @@ func (a *App) calculateReconcile() ([]reconcileChange, string, error) {
 			changes = append(changes, reconcileChange{Kind: "METADATA_CHANGED", Runtime: &copyRuntime, Stored: &copyStored})
 		}
 	}
-	for key, item := range storedByKey {
-		if _, exists := runtimeByKey[key]; !exists {
+	for _, item := range stored {
+		if !matchedStoredIDs[item.ID] && item.Lifecycle != "OFFLINE" {
 			copyItem := item
 			changes = append(changes, reconcileChange{Kind: "OFFLINE", Stored: &copyItem})
 		}
@@ -192,7 +203,7 @@ func (a *App) reconcileAPIs(c *gin.Context) {
 	if !bind(c, &input) {
 		return
 	}
-	changes, fingerprint, err := a.calculateReconcile()
+	changes, fingerprint, err := a.calculateReconcile(a.dbFor(c))
 	if err != nil {
 		fail(c, 500, "INTERNAL", "calculate API difference failed")
 		return
@@ -203,7 +214,7 @@ func (a *App) reconcileAPIs(c *gin.Context) {
 	}
 	err = a.dbFor(c).Transaction(func(tx *gorm.DB) error {
 		for _, change := range changes {
-			if change.Stored != nil && (change.Kind == "OFFLINE" || change.Kind == "RESTORED") {
+			if change.Stored != nil && (change.Kind == "OFFLINE" || change.Kind == "RESTORED" || change.Kind == "MOVED") {
 				if err := a.bumpUsersForAPI(tx, change.Stored.ID); err != nil {
 					return err
 				}
@@ -216,6 +227,15 @@ func (a *App) reconcileAPIs(c *gin.Context) {
 					item.Lifecycle = "ACTIVE"
 				}
 				if err := tx.Create(&item).Error; err != nil {
+					return err
+				}
+			case "MOVED":
+				item := change.Runtime
+				updates := map[string]any{"method": item.Method, "path": item.Path, "access_type": item.AccessType, "handler": item.Handler, "fingerprint": item.Fingerprint, "lifecycle": "PENDING_REVIEW"}
+				if item.AccessType != AccessPermissioned {
+					updates["lifecycle"] = "ACTIVE"
+				}
+				if err := tx.Model(&APIResource{}).Where("id = ?", change.Stored.ID).Updates(updates).Error; err != nil {
 					return err
 				}
 			case "RESTORED":

@@ -4,13 +4,15 @@ XiRang 是一个可直接用于新项目的前后端一体化后台管理模板�
 
 ## 内置能力
 
-- 用户、角色、部门管理，以及用户多角色授权。
+- 用户、角色、部门管理，以及用户多角色与数据范围（`ALL`/`DEPARTMENT_AND_CHILDREN`/`DEPARTMENT`/`SELF`）授权。
 - 后端动态菜单、页面和按钮权限。
 - API 资源发现、差异预览、一键同步与角色授权。
-- 操作日志和历史日志清理。
+- 业务字典管理（含前端 `useDict` 复用 Hook）与受鉴权保护的业务文件管理（上传/检索/下载/删除）。
+- 个人中心资料编辑、密码修改、活跃登录会话查看与单设备/全端下线。
+- 操作日志（默认仅记录写操作）和历史日志清理。
 - 网站名称、Logo、Favicon、语言、时区、首页和开放注册设置。
-- Argon2id 密码、短期 Access Token、服务端 Refresh Session、Token 轮换和 CSRF 防护。
-- SQLite 开箱即用，同时支持 MySQL。
+- Argon2id 密码、短期 Access Token、服务端 Refresh Session、Token 轮换、CSRF 防护与按 IP+账号双维度登录限流。
+- SQLite（WAL 模式）开箱即用，同时支持 MySQL（附 `docker-compose.yml` 一键部署）。
 
 这是全新的 v1 数据模型和 `/api/v1` 接口，不兼容旧版 XiRang 数据库或 action 风格接口。
 
@@ -69,6 +71,7 @@ make dev
 | `ALLOWED_ORIGINS` | localhost/127.0.0.1 本地前端地址 | 精确 Origin 白名单，逗号分隔 |
 | `EXPOSE_METRICS` | debug 开启，release 关闭 | 是否暴露 Prometheus 指标端点；生产应放在受信任网络后 |
 | `EXPOSE_OPENAPI` | debug 开启，release 关闭 | 是否暴露 OpenAPI 文档端点；生产按需开启 |
+| `AUDIT_READ_OPERATIONS` | `false` | 操作日志默认仅记录写操作；设为 `true` 时同时记录只读请求 |
 
 ## 构建与验证
 
@@ -121,6 +124,15 @@ docker run --rm -p 8888:8888 -v xirang-data:/app/data \
 
 镜像默认以 `SYSTEM_MODE=release` 启动，未提供安全 JWT 密钥和管理员初始密码时会拒绝启动；生产环境应在 TLS 终止后保持 `COOKIE_SECURE=true`。
 
+使用 Docker Compose 一键启动 XiRang + MySQL 8：
+
+```bash
+JWT_KEY='replace-with-at-least-32-random-bytes' \
+INITIAL_ADMIN_PASSWORD='replace-with-a-strong-password' \
+ALLOWED_ORIGINS='https://admin.example.com' \
+docker compose up -d --build
+```
+
 ## 开发新业务
 
 1. 在 Gin 路由注册表中声明接口的名称、分组和访问类型。
@@ -134,22 +146,20 @@ docker run --rm -p 8888:8888 -v xirang-data:/app/data \
 ## 目录
 
 ```text
+cmd/xirang/       业务模块脚手架 CLI
 config/           部署级环境配置与启动安全校验
-global/           共享基础模型与应用依赖定义
-model/             auth、system 的持久化模型与请求/响应 DTO
-controller/        HTTP 请求绑定、响应与控制器分组
-logic/             业务规则、权限失效和事务编排分组
-service/           GORM 数据库服务分组
-routes/            路由组合、RouteMeta 注册表与应用入口
-middleware/        请求 ID、CORS、认证、CSRF、权限和事务中间件
-public/            公共数据库、请求事务、组件清单和 HTTP 工具
-migration/         版本化迁移与种子数据
-test/              HTTP 集成测试与共享夹具
-example/           后端分层示例骨架（不含旧 CloudAccount）
+global/           共享基础模型定义
+model/            auth、system 的持久化实体
+controller/       HTTP 路由处理、认证授权、审计与系统管理
+routes/           RouteMeta 路由元数据注册表与应用入口
+modules/          编译期业务模块注册表
+middleware/       请求 ID、安全响应头与 CORS 中间件
+public/           数据库、请求事务、数据范围、密码哈希与 HTTP 工具
+migration/        版本化迁移与种子数据
+test/             仓库架构约束测试
 ui/               Art Design Pro 前端
 ui/dist/          前端生产构建产物，由 Go Embed 打包
 docs/             二次开发文档
-tmp/              本地参考源码，不纳入 Git
 ```
 
 旧版 vue-pure-admin 已在本地移动到 `tmp/vue-pure-admin`，不属于交付内容；需要回看时也可以使用 Git 历史。

@@ -13,14 +13,17 @@ import (
 )
 
 type Identity struct {
-	User    User
-	Roles   []Role
-	IsSuper bool
+	User      User
+	Roles     []Role
+	SessionID string
+	IsSuper   bool
 }
 
 const (
-	loginAttemptWindow  = time.Minute
-	maxLoginAttemptKeys = 10000
+	loginAttemptWindow         = time.Minute
+	maxLoginAttemptKeys        = 10000
+	maxLoginAttemptsPerIP      = 30
+	maxRegistrationAttemptKeys = 10000
 )
 
 func currentIdentity(c *gin.Context) (Identity, bool) {
@@ -64,7 +67,7 @@ func (a *App) authenticate() gin.HandlerFunc {
 			fail(c, 500, "INTERNAL", "load roles failed")
 			return
 		}
-		identity := Identity{User: user, Roles: roles}
+		identity := Identity{User: user, Roles: roles, SessionID: claims.SessionID}
 		for _, role := range roles {
 			if role.Code == "super_admin" {
 				identity.IsSuper = true
@@ -176,35 +179,35 @@ func (a *App) clearSessionCookies(c *gin.Context) {
 	c.SetCookie("xirang_csrf", "", -1, "/", "", a.cfg.SecureCookies, false)
 }
 
-func (a *App) issueSession(tx *gorm.DB, c *gin.Context, user User, familyID string) (string, string, error) {
+func (a *App) issueSession(tx *gorm.DB, c *gin.Context, user User, familyID string) (string, string, string, error) {
 	refresh, err := randomToken(32)
 	if err != nil {
-		return "", "", err
+		return "", "", "", err
 	}
 	csrf, err := randomToken(24)
 	if err != nil {
-		return "", "", err
+		return "", "", "", err
 	}
 	sid, err := newID()
 	if err != nil {
-		return "", "", err
+		return "", "", "", err
 	}
 	if familyID == "" {
 		familyID, err = newID()
 		if err != nil {
-			return "", "", err
+			return "", "", "", err
 		}
 	}
 	session := RefreshSession{ID: sid, FamilyID: familyID, UserID: user.ID, TokenHash: tokenHash(refresh), ExpiresAt: time.Now().UTC().Add(refreshTTL), IPAddress: c.ClientIP(), UserAgent: c.Request.UserAgent(), CreatedAt: time.Now().UTC()}
 	if err := tx.Create(&session).Error; err != nil {
-		return "", "", err
+		return "", "", "", err
 	}
 	access, err := a.signAccessToken(user, sid)
 	if err != nil {
-		return "", "", err
+		return "", "", "", err
 	}
 	a.setSessionCookies(c, refresh, csrf)
-	return access, csrf, nil
+	return access, csrf, sid, nil
 }
 
 func (a *App) login(c *gin.Context) {
@@ -235,7 +238,7 @@ func (a *App) login(c *gin.Context) {
 		fail(c, 403, "USER_DISABLED", "user is disabled")
 		return
 	}
-	access, csrf, err := a.issueSession(a.dbFor(c), c, user, "")
+	access, csrf, _, err := a.issueSession(a.dbFor(c), c, user, "")
 	if err != nil {
 		fail(c, 500, "INTERNAL", "create session failed")
 		return
@@ -249,7 +252,8 @@ func (a *App) allowLoginAttempt(ip, username string) bool {
 }
 
 // A bounded cache rejects new keys at capacity rather than evicting active
-// limits, so rotating usernames cannot reset another account's throttle.
+// limits, while a per-IP cap stops a single host from exhausting the global
+// table with random usernames.
 func (a *App) allowLoginAttemptAt(ip, username string, now time.Time) bool {
 	if len(username) > 64 {
 		return false
@@ -260,6 +264,9 @@ func (a *App) allowLoginAttemptAt(ip, username string, now time.Time) bool {
 	if a.loginAttempts == nil {
 		a.loginAttempts = make(map[string][]time.Time)
 	}
+	if a.loginIPAttempts == nil {
+		a.loginIPAttempts = make(map[string][]time.Time)
+	}
 	cutoff := now.Add(-loginAttemptWindow)
 	if a.loginAttemptsCleanedAt.IsZero() || now.Sub(a.loginAttemptsCleanedAt) >= loginAttemptWindow {
 		for candidate, recorded := range a.loginAttempts {
@@ -267,7 +274,26 @@ func (a *App) allowLoginAttemptAt(ip, username string, now time.Time) bool {
 				delete(a.loginAttempts, candidate)
 			}
 		}
+		for candidateIP, recorded := range a.loginIPAttempts {
+			if len(recorded) == 0 || !recorded[len(recorded)-1].After(cutoff) {
+				delete(a.loginIPAttempts, candidateIP)
+			}
+		}
 		a.loginAttemptsCleanedAt = now
+	}
+	ipRecorded, ipExists := a.loginIPAttempts[ip]
+	if !ipExists && len(a.loginIPAttempts) >= maxLoginAttemptKeys {
+		return false
+	}
+	activeIP := ipRecorded[:0]
+	for _, at := range ipRecorded {
+		if at.After(cutoff) {
+			activeIP = append(activeIP, at)
+		}
+	}
+	if len(activeIP) >= maxLoginAttemptsPerIP {
+		a.loginIPAttempts[ip] = activeIP
+		return false
 	}
 	attempts, exists := a.loginAttempts[key]
 	if !exists && len(a.loginAttempts) >= maxLoginAttemptKeys {
@@ -283,6 +309,7 @@ func (a *App) allowLoginAttemptAt(ip, username string, now time.Time) bool {
 		a.loginAttempts[key] = active
 		return false
 	}
+	a.loginIPAttempts[ip] = append(activeIP, now)
 	a.loginAttempts[key] = append(active, now)
 	return true
 }
@@ -339,15 +366,11 @@ func (a *App) refresh(c *gin.Context) {
 		if err := tx.Model(&old).Update("revoked_at", now).Error; err != nil {
 			return err
 		}
-		access, csrf, err := a.issueSession(tx, c, user, old.FamilyID)
+		access, csrf, replacementID, err := a.issueSession(tx, c, user, old.FamilyID)
 		if err != nil {
 			return err
 		}
-		var replacement RefreshSession
-		if err := tx.Where("family_id = ? AND id <> ?", old.FamilyID, old.ID).Order("created_at DESC").First(&replacement).Error; err != nil {
-			return err
-		}
-		if err := tx.Model(&old).Update("replaced_by_id", replacement.ID).Error; err != nil {
+		if err := tx.Model(&old).Update("replaced_by_id", replacementID).Error; err != nil {
 			return err
 		}
 		response = gin.H{"accessToken": access, "expiresIn": int(accessTTL.Seconds()), "csrfToken": csrf}
@@ -362,22 +385,23 @@ func (a *App) refresh(c *gin.Context) {
 }
 
 func (a *App) logout(c *gin.Context) {
-	if !a.requireCSRF(c) {
-		return
-	}
 	token, _ := c.Cookie("xirang_refresh")
 	now := time.Now().UTC()
-	if err := a.dbFor(c).Model(&RefreshSession{}).Where("token_hash = ? AND revoked_at IS NULL", tokenHash(token)).Update("revoked_at", now).Error; err != nil {
-		fail(c, 500, "SESSION_REVOKE_FAILED", "could not revoke session")
-		return
+	if token != "" {
+		if err := a.dbFor(c).Model(&RefreshSession{}).Where("token_hash = ? AND revoked_at IS NULL", tokenHash(token)).Update("revoked_at", now).Error; err != nil {
+			fail(c, 500, "SESSION_REVOKE_FAILED", "could not revoke session")
+			return
+		}
+	} else if identity, ok := currentIdentity(c); ok && identity.SessionID != "" {
+		if err := a.dbFor(c).Model(&RefreshSession{}).Where("id = ? AND user_id = ? AND revoked_at IS NULL", identity.SessionID, identity.User.ID).Update("revoked_at", now).Error; err != nil {
+			fail(c, 500, "SESSION_REVOKE_FAILED", "could not revoke session")
+			return
+		}
 	}
 	a.clearSessionCookies(c)
 	ok(c, gin.H{})
 }
 func (a *App) logoutAll(c *gin.Context) {
-	if !a.requireCSRF(c) {
-		return
-	}
 	identity, _ := currentIdentity(c)
 	now := time.Now().UTC()
 	if err := a.dbFor(c).Model(&RefreshSession{}).Where("user_id = ? AND revoked_at IS NULL", identity.User.ID).Update("revoked_at", now).Error; err != nil {
@@ -395,16 +419,115 @@ func (a *App) me(c *gin.Context) {
 	for _, role := range identity.Roles {
 		roleCodes = append(roleCodes, role.Code)
 	}
-	var buttons []string
+	buttons := make([]string, 0)
+	var btnErr error
 	if identity.IsSuper {
-		a.dbFor(c).Model(&Menu{}).Where("type = ? AND status = ?", "BUTTON", "ENABLED").Distinct().Pluck("auth_mark", &buttons)
+		btnErr = a.dbFor(c).Model(&Menu{}).Where("type = ? AND status = ?", "BUTTON", "ENABLED").Distinct().Pluck("auth_mark", &buttons).Error
 	} else {
-		a.dbFor(c).Table("menus").Joins("JOIN role_menu_permissions rmp ON rmp.menu_id = menus.id").Joins("JOIN user_roles ur ON ur.role_id = rmp.role_id").Where("ur.user_id = ? AND menus.type = ? AND menus.status = ?", identity.User.ID, "BUTTON", "ENABLED").Distinct().Pluck("menus.auth_mark", &buttons)
+		btnErr = a.dbFor(c).Table("menus").Joins("JOIN role_menu_permissions rmp ON rmp.menu_id = menus.id").Joins("JOIN user_roles ur ON ur.role_id = rmp.role_id").Where("ur.user_id = ? AND menus.type = ? AND menus.status = ?", identity.User.ID, "BUTTON", "ENABLED").Distinct().Pluck("menus.auth_mark", &buttons).Error
+	}
+	if btnErr != nil {
+		fail(c, 500, "INTERNAL", "load button permissions failed")
+		return
 	}
 	profile["roles"] = roleCodes
 	profile["buttons"] = buttons
 	profile["user"] = identity.User
 	ok(c, profile)
+}
+
+func (a *App) updateProfile(c *gin.Context) {
+	var input struct {
+		Nickname    string `json:"nickname"`
+		DisplayName string `json:"displayName"`
+		Email       string `json:"email"`
+		Phone       string `json:"phone"`
+		Avatar      string `json:"avatar"`
+	}
+	if !bind(c, &input) {
+		return
+	}
+	nickname := strings.TrimSpace(input.Nickname)
+	if nickname == "" {
+		nickname = strings.TrimSpace(input.DisplayName)
+	}
+	if nickname == "" || len(nickname) > 64 {
+		fail(c, 400, "INVALID_DISPLAY_NAME", "displayName must contain 1 to 64 characters")
+		return
+	}
+	avatar := strings.TrimSpace(input.Avatar)
+	if avatar != "" {
+		if err := validateBrandURL(avatar); err != nil {
+			fail(c, 400, "INVALID_AVATAR", "avatar must be an HTTPS URL or local asset")
+			return
+		}
+	}
+	identity, _ := currentIdentity(c)
+	updates := map[string]any{
+		"nickname": nickname,
+		"email":    strings.TrimSpace(input.Email),
+		"phone":    strings.TrimSpace(input.Phone),
+		"avatar":   avatar,
+	}
+	if err := a.dbFor(c).Model(&User{}).Where("id = ?", identity.User.ID).Updates(updates).Error; err != nil {
+		fail(c, 500, "INTERNAL", "update profile failed")
+		return
+	}
+	var updated User
+	if err := a.dbFor(c).First(&updated, identity.User.ID).Error; err != nil {
+		fail(c, 500, "INTERNAL", "reload profile failed")
+		return
+	}
+	ok(c, a.userProfile(updated))
+}
+
+func (a *App) listSessions(c *gin.Context) {
+	identity, _ := currentIdentity(c)
+	var sessions []RefreshSession
+	if err := a.dbFor(c).
+		Where("user_id = ? AND revoked_at IS NULL AND expires_at > ?", identity.User.ID, time.Now().UTC()).
+		Order("created_at DESC").
+		Find(&sessions).Error; err != nil {
+		fail(c, 500, "INTERNAL", "query sessions failed")
+		return
+	}
+	items := make([]gin.H, 0, len(sessions))
+	for _, session := range sessions {
+		items = append(items, gin.H{
+			"id":        session.ID,
+			"ipAddress": session.IPAddress,
+			"userAgent": session.UserAgent,
+			"createdAt": session.CreatedAt,
+			"expiresAt": session.ExpiresAt,
+			"isCurrent": session.ID == identity.SessionID,
+		})
+	}
+	ok(c, items)
+}
+
+func (a *App) revokeSession(c *gin.Context) {
+	sessionID := strings.TrimSpace(c.Param("id"))
+	if sessionID == "" {
+		fail(c, 400, "INVALID_ARGUMENT", "session id is required")
+		return
+	}
+	identity, _ := currentIdentity(c)
+	now := time.Now().UTC()
+	result := a.dbFor(c).Model(&RefreshSession{}).
+		Where("id = ? AND user_id = ? AND revoked_at IS NULL", sessionID, identity.User.ID).
+		Update("revoked_at", now)
+	if result.Error != nil {
+		fail(c, 500, "SESSION_REVOKE_FAILED", "could not revoke session")
+		return
+	}
+	if result.RowsAffected == 0 {
+		fail(c, 404, "NOT_FOUND", "session not found")
+		return
+	}
+	if sessionID == identity.SessionID {
+		a.clearSessionCookies(c)
+	}
+	ok(c, gin.H{"id": sessionID})
 }
 
 func (a *App) userProfile(user User) gin.H {
@@ -520,9 +643,25 @@ func (a *App) registerUser(c *gin.Context) {
 func (a *App) allowRegistrationAttempt(ip string) bool {
 	a.registrationRateMu.Lock()
 	defer a.registrationRateMu.Unlock()
-	cutoff := time.Now().UTC().Add(-time.Minute)
-	attempts := a.registrationAttempts[ip][:0]
-	for _, attempt := range a.registrationAttempts[ip] {
+	if a.registrationAttempts == nil {
+		a.registrationAttempts = make(map[string][]time.Time)
+	}
+	now := time.Now().UTC()
+	cutoff := now.Add(-time.Minute)
+	if a.registrationAttemptsCleanedAt.IsZero() || now.Sub(a.registrationAttemptsCleanedAt) >= time.Minute {
+		for candidate, recorded := range a.registrationAttempts {
+			if len(recorded) == 0 || !recorded[len(recorded)-1].After(cutoff) {
+				delete(a.registrationAttempts, candidate)
+			}
+		}
+		a.registrationAttemptsCleanedAt = now
+	}
+	recorded, exists := a.registrationAttempts[ip]
+	if !exists && len(a.registrationAttempts) >= maxRegistrationAttemptKeys {
+		return false
+	}
+	attempts := recorded[:0]
+	for _, attempt := range recorded {
 		if attempt.After(cutoff) {
 			attempts = append(attempts, attempt)
 		}
@@ -531,6 +670,6 @@ func (a *App) allowRegistrationAttempt(ip string) bool {
 		a.registrationAttempts[ip] = attempts
 		return false
 	}
-	a.registrationAttempts[ip] = append(attempts, time.Now().UTC())
+	a.registrationAttempts[ip] = append(attempts, now)
 	return true
 }

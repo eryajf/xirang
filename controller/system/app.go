@@ -36,23 +36,29 @@ type RouteMeta = common.RouteMeta
 type App struct {
 	cfg                     Config
 	db                      *gorm.DB
-	engine                  *gin.Engine
-	routes                  []RouteMeta
-	webFS                   fs.FS
-	components              map[string]string
-	componentManifestHash   string
-	registrationRateMu      sync.Mutex
-	registrationAttempts    map[string][]time.Time
-	loginRateMu             sync.Mutex
-	loginAttempts           map[string][]time.Time
-	loginAttemptsCleanedAt  time.Time
-	authorizationMu         sync.RWMutex
-	authorizationRefreshMu  sync.Mutex
-	authorizationSnapshot   atomic.Value
-	authorizationSnapshotAt atomic.Int64
-	startedAt               time.Time
-	requestCount            atomic.Uint64
-	requestDurationNanos    atomic.Uint64
+	engine                        *gin.Engine
+	routes                        []RouteMeta
+	routeIndex                    map[string]struct{}
+	webFS                         fs.FS
+	components                    map[string]string
+	componentManifestHash         string
+	registrationRateMu            sync.Mutex
+	registrationAttempts          map[string][]time.Time
+	registrationAttemptsCleanedAt time.Time
+	loginRateMu                   sync.Mutex
+	loginAttempts                 map[string][]time.Time
+	loginIPAttempts               map[string][]time.Time
+	loginAttemptsCleanedAt        time.Time
+	writeMu                       sync.Mutex
+	authorizationRefreshMu        sync.Mutex
+	authorizationSnapshot         atomic.Value
+	authorizationSnapshotAt       atomic.Int64
+	startedAt                     time.Time
+	requestCount                  atomic.Uint64
+	request2xxCount               atomic.Uint64
+	request4xxCount               atomic.Uint64
+	request5xxCount               atomic.Uint64
+	requestDurationNanos          atomic.Uint64
 }
 
 func New(webFS fs.FS) (*App, error) {
@@ -65,6 +71,9 @@ func New(webFS fs.FS) (*App, error) {
 		return nil, err
 	}
 	if err := migrate(db); err != nil {
+		return nil, err
+	}
+	if err := modules.MigrateAll(db); err != nil {
 		return nil, err
 	}
 	if err := seed(db, cfg); err != nil {
@@ -88,7 +97,7 @@ func New(webFS fs.FS) (*App, error) {
 	if err := engine.SetTrustedProxies(cfg.TrustedProxies); err != nil {
 		return nil, fmt.Errorf("configure trusted proxies: %w", err)
 	}
-	a := &App{cfg: cfg, db: db, engine: engine, webFS: webFS, components: components, componentManifestHash: manifestHash, registrationAttempts: map[string][]time.Time{}, loginAttempts: map[string][]time.Time{}, startedAt: time.Now().UTC()}
+	a := &App{cfg: cfg, db: db, engine: engine, routeIndex: map[string]struct{}{}, webFS: webFS, components: components, componentManifestHash: manifestHash, registrationAttempts: map[string][]time.Time{}, loginAttempts: map[string][]time.Time{}, loginIPAttempts: map[string][]time.Time{}, startedAt: time.Now().UTC()}
 	if err := a.validateStoredMenuComponents(); err != nil {
 		return nil, err
 	}
@@ -133,6 +142,10 @@ func (a *App) Address() string       { return fmt.Sprintf("0.0.0.0:%d", a.cfg.Po
 // transaction-bound ServiceGroup. Request handlers use a scoped DB instead.
 func (a *App) Database() *gorm.DB { return a.db }
 
+// DB implements module.Registrar so compiled business modules can resolve the
+// request-scoped transaction via common.RequestDB(c, registrar.DB()).
+func (a *App) DB() *gorm.DB { return a.db }
+
 func (a *App) Close() error {
 	sqlDB, err := a.db.DB()
 	if err != nil {
@@ -143,7 +156,7 @@ func (a *App) Close() error {
 
 func (a *App) setup() {
 	a.engine.HandleMethodNotAllowed = true
-	a.engine.Use(gin.Recovery(), middleware.RequestID(), middleware.CORS(a.cfg.AllowedOrigins), a.collectMetrics(), a.unclassifiedAPIGate())
+	a.engine.Use(gin.Recovery(), middleware.RequestID(), middleware.SecurityHeaders(), middleware.CORS(a.cfg.AllowedOrigins), a.collectMetrics(), a.unclassifiedAPIGate())
 	a.engine.GET("/healthz", a.health)
 	a.engine.GET("/readyz", a.ready)
 	if a.cfg.ExposeOpenAPI {
@@ -164,6 +177,10 @@ func (a *App) register(meta RouteMeta, handlers ...gin.HandlerFunc) {
 		meta.Handler = runtime.FuncForPC(reflect.ValueOf(handlers[len(handlers)-1]).Pointer()).Name()
 	}
 	a.routes = append(a.routes, meta)
+	if a.routeIndex == nil {
+		a.routeIndex = map[string]struct{}{}
+	}
+	a.routeIndex[meta.Method+" "+meta.Path] = struct{}{}
 	chain := make([]gin.HandlerFunc, 0, len(handlers)+2)
 	chain = append(chain, a.transactionAndAudit(meta))
 	if meta.AccessType != AccessPublic {
@@ -190,7 +207,8 @@ func (a *App) registerRoutes() {
 	authroutes.Register(a, map[string]gin.HandlerFunc{
 		"auth.login": a.login, "auth.register": a.registerUser, "auth.refresh": a.refresh,
 		"auth.logout": a.logout, "auth.logout_all": a.logoutAll, "auth.me": a.me,
-		"auth.routes": a.myRoutes, "auth.password": a.changePassword,
+		"auth.profile.update": a.updateProfile, "auth.routes": a.myRoutes, "auth.password": a.changePassword,
+		"auth.sessions.list": a.listSessions, "auth.sessions.revoke": a.revokeSession,
 	})
 	systemroutes.Register(a, map[string]gin.HandlerFunc{
 		"public.settings.read": a.publicSettings,
@@ -201,7 +219,7 @@ func (a *App) registerRoutes() {
 		"api.list": a.listAPIResources, "api.read": a.getAPIResource, "api.update": a.updateAPIResource, "api.runtime": a.runtimeAPIs, "api.reconcile.preview": a.reconcilePreview, "api.reconcile": a.reconcileAPIs,
 		"audit.list": a.listLogs, "audit.read": a.getLog, "audit.purge": a.purgeLogs,
 		"settings.read": a.getSettings, "settings.update": a.updateSettings, "settings.asset.upload": a.uploadAsset,
-		"file.list": a.listFiles, "file.upload": a.uploadFile, "file.download": a.downloadFile,
+		"file.list": a.listFiles, "file.upload": a.uploadFile, "file.download": a.downloadFile, "file.delete": a.deleteFile,
 		"dictionary.type.list": a.listDictionaryTypes, "dictionary.type.create": a.createDictionaryType, "dictionary.type.update": a.updateDictionaryType, "dictionary.type.delete": a.deleteDictionaryType,
 		"dictionary.item.list": a.listDictionaryItems, "dictionary.item.create": a.createDictionaryItem, "dictionary.item.update": a.updateDictionaryItem, "dictionary.item.delete": a.deleteDictionaryItem,
 		"dictionary.read": a.getDictionaryByCode,
@@ -280,12 +298,17 @@ func (a *App) seedCoreAPIResources() error {
 				return err
 			}
 			// A stable code identifies the same operation after a route move.
-			// Keep its identity, metadata and grants, but require review again.
+			// Keep its identity, metadata and grants, and require review again
+			// only for permissioned routes.
 			if err := tx.Where("code = ?", resource.Code).First(&existing).Error; err == nil {
+				nextLifecycle := "ACTIVE"
+				if resource.AccessType == AccessPermissioned {
+					nextLifecycle = "PENDING_REVIEW"
+				}
 				if err := tx.Model(&existing).Updates(map[string]any{
 					"method": resource.Method, "path": resource.Path,
 					"access_type": resource.AccessType, "handler": resource.Handler,
-					"fingerprint": resource.Fingerprint, "lifecycle": "PENDING_REVIEW",
+					"fingerprint": resource.Fingerprint, "lifecycle": nextLifecycle,
 				}).Error; err != nil {
 					return err
 				}
@@ -293,15 +316,23 @@ func (a *App) seedCoreAPIResources() error {
 			} else if !errors.Is(err, gorm.ErrRecordNotFound) {
 				return err
 			}
-			// A brand-new database is immediately usable; later routes require
-			// explicit review so startup never silently grants new permissions.
+			// A brand-new database is immediately usable; later permissioned
+			// routes require explicit review, while non-permissioned routes
+			// (PUBLIC/AUTHENTICATED/INTERNAL) are active immediately.
 			resource.Lifecycle = "PENDING_REVIEW"
-			if count == 0 {
+			if count == 0 || resource.AccessType != AccessPermissioned {
 				resource.Lifecycle = "ACTIVE"
 			}
 			if err := tx.Create(&resource).Error; err != nil {
 				return err
 			}
+		}
+		// Repair any non-permissioned routes previously stuck in PENDING_REVIEW
+		// on upgraded databases (their lifecycle is non-editable in the UI).
+		if err := tx.Model(&APIResource{}).
+			Where("access_type <> ? AND lifecycle = ?", AccessPermissioned, "PENDING_REVIEW").
+			Update("lifecycle", "ACTIVE").Error; err != nil {
+			return err
 		}
 		return nil
 	})
@@ -347,11 +378,9 @@ func (a *App) unclassifiedAPIGate() gin.HandlerFunc {
 			return
 		}
 		method := strings.ToUpper(c.Request.Method)
-		for _, route := range a.routes {
-			if route.Method == method && route.Path == path {
-				c.Next()
-				return
-			}
+		if _, ok := a.routeIndex[method+" "+path]; ok {
+			c.Next()
+			return
 		}
 		fail(c, http.StatusForbidden, "UNCLASSIFIED_API", "API route is not registered in the permission metadata")
 	}
@@ -362,53 +391,3 @@ func routeFingerprint(route RouteMeta) string {
 }
 
 func isNotFound(err error) bool { return errors.Is(err, gorm.ErrRecordNotFound) }
-
-func (a *App) requestID() gin.HandlerFunc {
-	return func(c *gin.Context) {
-		id := c.GetHeader("X-Request-ID")
-		if id == "" {
-			id, _ = newID()
-		}
-		c.Set("requestId", id)
-		c.Header("X-Request-ID", id)
-		c.Next()
-	}
-}
-
-func (a *App) cors() gin.HandlerFunc {
-	allowed := map[string]bool{}
-	for _, origin := range a.cfg.AllowedOrigins {
-		allowed[origin] = true
-	}
-	return func(c *gin.Context) {
-		origin := c.GetHeader("Origin")
-		if origin != "" && allowed[origin] {
-			c.Header("Access-Control-Allow-Origin", origin)
-			c.Header("Vary", "Origin")
-			c.Header("Access-Control-Allow-Credentials", "true")
-		}
-		c.Header("Access-Control-Allow-Headers", "Authorization,Content-Type,X-CSRF-Token,If-Match,X-Request-ID")
-		c.Header("Access-Control-Allow-Methods", "GET,POST,PUT,PATCH,DELETE,OPTIONS")
-		if c.Request.Method == http.MethodOptions {
-			c.AbortWithStatus(http.StatusNoContent)
-			return
-		}
-		c.Next()
-	}
-}
-
-func (a *App) audit() gin.HandlerFunc {
-	return func(c *gin.Context) {
-		start := time.Now()
-		c.Next()
-		if !strings.HasPrefix(c.Request.URL.Path, "/api/v1/") || c.Request.Method == http.MethodOptions {
-			return
-		}
-		log := OperationLog{RequestID: requestID(c), Method: c.Request.Method, Path: c.FullPath(), StatusCode: c.Writer.Status(), DurationMS: time.Since(start).Milliseconds(), IPAddress: c.ClientIP(), UserAgent: c.Request.UserAgent(), CreatedAt: time.Now().UTC()}
-		if identity, ok := currentIdentity(c); ok {
-			log.UserID = &identity.User.ID
-			log.Username = identity.User.Username
-		}
-		_ = a.db.Create(&log).Error
-	}
-}

@@ -12,12 +12,35 @@ import (
 // RequestID establishes the correlation identifier before controllers run.
 func RequestID() gin.HandlerFunc {
 	return func(c *gin.Context) {
-		id := c.GetHeader("X-Request-ID")
-		if id == "" {
+		id := strings.TrimSpace(c.GetHeader("X-Request-ID"))
+		if !isSafeRequestID(id) {
 			id = randomID()
 		}
 		c.Set("requestId", id)
 		c.Header("X-Request-ID", id)
+		c.Next()
+	}
+}
+
+func isSafeRequestID(value string) bool {
+	if len(value) == 0 || len(value) > 36 {
+		return false
+	}
+	for _, r := range value {
+		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '-' || r == '_' || r == '.' {
+			continue
+		}
+		return false
+	}
+	return true
+}
+
+// SecurityHeaders adds baseline browser security headers to every response.
+func SecurityHeaders() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		c.Header("X-Content-Type-Options", "nosniff")
+		c.Header("X-Frame-Options", "SAMEORIGIN")
+		c.Header("Referrer-Policy", "strict-origin-when-cross-origin")
 		c.Next()
 	}
 }

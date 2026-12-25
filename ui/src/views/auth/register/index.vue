@@ -51,12 +51,7 @@
 
             <ElFormItem prop="agreement">
               <ElCheckbox v-model="formData.agreement">
-                {{ $t('register.agreeText') }}
-                <RouterLink
-                  style="color: var(--theme-color); text-decoration: none"
-                  to="/privacy-policy"
-                  >{{ $t('register.privacyPolicy') }}</RouterLink
-                >
+                {{ $t('register.agreeText') }} {{ $t('register.privacyPolicy') }}
               </ElCheckbox>
             </ElFormItem>
 
@@ -101,7 +96,7 @@
   }
 
   const USERNAME_MIN_LENGTH = 3
-  const USERNAME_MAX_LENGTH = 20
+  const USERNAME_MAX_LENGTH = 64
   const PASSWORD_MIN_LENGTH = 12
   const REDIRECT_DELAY = 1000
 
@@ -213,7 +208,8 @@
       ElMessage.success('注册成功，请登录')
       toLogin()
     } catch (error) {
-      console.error('表单验证失败:', error)
+      console.error('注册提交失败:', error)
+    } finally {
       loading.value = false
     }
   }

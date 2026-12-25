@@ -75,7 +75,7 @@ func (a *App) createDepartment(c *gin.Context) {
 		return
 	}
 	item := Department{ParentID: input.ParentID, Name: strings.TrimSpace(input.Name), Code: strings.ToLower(strings.TrimSpace(input.Code)), Leader: strings.TrimSpace(input.Leader), Sort: input.Sort, Status: status}
-	if err := a.validateDepartmentParent(0, input.ParentID); err != nil {
+	if err := a.validateDepartmentParent(a.dbFor(c), 0, input.ParentID); err != nil {
 		fail(c, 400, "INVALID_PARENT", err.Error())
 		return
 	}
@@ -110,7 +110,7 @@ func (a *App) updateDepartment(c *gin.Context) {
 		fail(c, 400, "INVALID_NAME", "department name is required")
 		return
 	}
-	if err := a.validateDepartmentParent(id, input.ParentID); err != nil {
+	if err := a.validateDepartmentParent(a.dbFor(c), id, input.ParentID); err != nil {
 		fail(c, 400, "INVALID_PARENT", err.Error())
 		return
 	}
@@ -131,25 +131,26 @@ func (a *App) deleteDepartment(c *gin.Context) {
 	if !okID {
 		return
 	}
+	db := a.dbFor(c)
 	var count int64
-	a.db.Model(&Department{}).Where("parent_id = ?", id).Count(&count)
+	db.Model(&Department{}).Where("parent_id = ?", id).Count(&count)
 	if count > 0 {
 		fail(c, 409, "DEPARTMENT_HAS_CHILDREN", "move or delete child departments first")
 		return
 	}
-	a.db.Model(&User{}).Where("department_id = ?", id).Count(&count)
+	db.Model(&User{}).Where("department_id = ?", id).Count(&count)
 	if count > 0 {
 		fail(c, 409, "DEPARTMENT_IN_USE", "department contains users")
 		return
 	}
-	result := a.dbFor(c).Delete(&Department{}, id)
+	result := db.Delete(&Department{}, id)
 	if result.Error != nil || result.RowsAffected == 0 {
 		notFoundOrInternal(c, result.Error, "department")
 		return
 	}
 	ok(c, gin.H{})
 }
-func (a *App) validateDepartmentParent(id uint, parent *uint) error {
+func (a *App) validateDepartmentParent(db *gorm.DB, id uint, parent *uint) error {
 	if parent == nil {
 		return nil
 	}
@@ -164,7 +165,7 @@ func (a *App) validateDepartmentParent(id uint, parent *uint) error {
 		}
 		seen[*cursor] = true
 		var item Department
-		if err := a.db.First(&item, *cursor).Error; err != nil {
+		if err := db.First(&item, *cursor).Error; err != nil {
 			return errors.New("parent department not found")
 		}
 		if item.Status != "ENABLED" {
@@ -240,7 +241,7 @@ func (a *App) createMenu(c *gin.Context) {
 	if !bind(c, &input) {
 		return
 	}
-	item, err := a.validatedMenu(0, input)
+	item, err := a.validatedMenu(a.dbFor(c), 0, input)
 	if err != nil {
 		fail(c, 400, "INVALID_MENU", err.Error())
 		return
@@ -281,7 +282,7 @@ func (a *App) updateMenu(c *gin.Context) {
 		fail(c, 409, "MENU_TYPE_IMMUTABLE", "menu type cannot be changed")
 		return
 	}
-	item, err := a.validatedMenu(id, input)
+	item, err := a.validatedMenu(a.dbFor(c), id, input)
 	if err != nil {
 		fail(c, 400, "INVALID_MENU", err.Error())
 		return
@@ -302,23 +303,24 @@ func (a *App) deleteMenu(c *gin.Context) {
 	if !okID {
 		return
 	}
+	db := a.dbFor(c)
 	var count int64
-	a.db.Model(&Menu{}).Where("parent_id = ?", id).Count(&count)
+	db.Model(&Menu{}).Where("parent_id = ?", id).Count(&count)
 	if count > 0 {
 		fail(c, 409, "MENU_HAS_CHILDREN", "delete child menus first")
 		return
 	}
 	var setting SystemSetting
-	a.db.First(&setting, 1)
+	db.First(&setting, 1)
 	if setting.DefaultHomeMenuID != nil && *setting.DefaultHomeMenuID == id {
 		fail(c, 409, "MENU_IS_HOME", "change default home before deleting this menu")
 		return
 	}
-	if err := a.bumpUsersForMenu(a.dbFor(c), id); err != nil {
+	if err := a.bumpUsersForMenu(db, id); err != nil {
 		fail(c, 500, "AUTH_VERSION_UPDATE_FAILED", "could not invalidate affected users")
 		return
 	}
-	err := a.dbFor(c).Transaction(func(tx *gorm.DB) error {
+	err := db.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Where("menu_id = ?", id).Delete(&RoleMenuPermission{}).Error; err != nil {
 			return err
 		}
@@ -330,7 +332,7 @@ func (a *App) deleteMenu(c *gin.Context) {
 	}
 	ok(c, gin.H{})
 }
-func (a *App) validatedMenu(id uint, input menuInput) (Menu, error) {
+func (a *App) validatedMenu(db *gorm.DB, id uint, input menuInput) (Menu, error) {
 	if input.ExternalURL == "" {
 		input.ExternalURL = input.Link
 	}
@@ -348,7 +350,7 @@ func (a *App) validatedMenu(id uint, input menuInput) (Menu, error) {
 			return Menu{}, errors.New("menu cannot be its own parent")
 		}
 		var parent Menu
-		if err := a.db.First(&parent, *input.ParentID).Error; err != nil {
+		if err := db.First(&parent, *input.ParentID).Error; err != nil {
 			return Menu{}, errors.New("parent menu not found")
 		}
 		if kind == "BUTTON" && parent.Type != "PAGE" {
@@ -357,7 +359,7 @@ func (a *App) validatedMenu(id uint, input menuInput) (Menu, error) {
 		if parent.Type == "BUTTON" {
 			return Menu{}, errors.New("button cannot contain children")
 		}
-		if a.menuHasAncestor(*input.ParentID, id) {
+		if a.menuHasAncestor(db, *input.ParentID, id) {
 			return Menu{}, errors.New("menu hierarchy cannot contain a cycle")
 		}
 	} else if kind == "BUTTON" {
@@ -391,7 +393,7 @@ func (a *App) validatedMenu(id uint, input menuInput) (Menu, error) {
 	_ = item.BeforeSave(nil)
 	return item, nil
 }
-func (a *App) menuHasAncestor(start, target uint) bool {
+func (a *App) menuHasAncestor(db *gorm.DB, start, target uint) bool {
 	if target == 0 {
 		return false
 	}
@@ -401,7 +403,7 @@ func (a *App) menuHasAncestor(start, target uint) bool {
 			return true
 		}
 		var item Menu
-		if a.db.First(&item, cursor).Error != nil || item.ParentID == nil {
+		if db.First(&item, cursor).Error != nil || item.ParentID == nil {
 			return false
 		}
 		cursor = *item.ParentID
@@ -695,6 +697,16 @@ func (a *App) listLogs(c *gin.Context) {
 	if path := c.Query("path"); path != "" {
 		query = query.Where("path LIKE ?", "%"+path+"%")
 	}
+	if startRaw := strings.TrimSpace(c.Query("startTime")); startRaw != "" {
+		if parsed, ok := parseLogTimeBound(startRaw, false); ok {
+			query = query.Where("created_at >= ?", parsed)
+		}
+	}
+	if endRaw := strings.TrimSpace(c.Query("endTime")); endRaw != "" {
+		if parsed, ok := parseLogTimeBound(endRaw, true); ok {
+			query = query.Where("created_at <= ?", parsed)
+		}
+	}
 	var total int64
 	query.Count(&total)
 	var items []OperationLog
@@ -745,6 +757,19 @@ func (a *App) purgeLogs(c *gin.Context) {
 
 func sortMenus(items []Menu) {
 	sort.Slice(items, func(i, j int) bool { return items[i].Sort < items[j].Sort })
+}
+
+func parseLogTimeBound(value string, endOfDay bool) (time.Time, bool) {
+	if parsed, err := time.Parse(time.RFC3339, value); err == nil {
+		return parsed.UTC(), true
+	}
+	if parsed, err := time.Parse("2006-01-02", value); err == nil {
+		if endOfDay {
+			parsed = parsed.Add(24*time.Hour - time.Nanosecond)
+		}
+		return parsed.UTC(), true
+	}
+	return time.Time{}, false
 }
 
 var _ = fmt.Sprintf

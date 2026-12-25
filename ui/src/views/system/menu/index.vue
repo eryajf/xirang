@@ -13,7 +13,7 @@
           <ElInput v-model="query.keyword" clearable placeholder="标题、路径、组件或权限标识" />
         </ElFormItem>
         <ElFormItem label="类型">
-          <ElSelect v-model="query.type" clearable style="width: 140px">
+          <ElSelect v-model="query.type" clearable placeholder="全部类型" style="width: 140px">
             <ElOption
               v-for="item in menuTypes"
               :key="item"
@@ -23,12 +23,13 @@
           </ElSelect>
         </ElFormItem>
         <ElFormItem label="状态">
-          <ElSelect v-model="query.status" clearable style="width: 120px">
+          <ElSelect v-model="query.status" clearable placeholder="全部状态" style="width: 120px">
             <ElOption label="启用" value="ENABLED" />
             <ElOption label="停用" value="DISABLED" />
           </ElSelect>
         </ElFormItem>
         <ElFormItem class="system-filter-actions">
+          <ElButton @click="resetFilter">重置</ElButton>
           <ElButton @click="toggleExpansion">{{ expanded ? '全部折叠' : '全部展开' }}</ElButton>
         </ElFormItem>
       </ElForm>
@@ -36,7 +37,14 @@
 
     <ElCard class="system-table-card">
       <ElTable ref="tableRef" v-loading="loading" :data="displayMenus" row-key="id">
-        <ElTableColumn prop="title" label="标题" min-width="180" />
+        <ElTableColumn prop="title" label="标题" min-width="180">
+          <template #default="{ row }">
+            <span class="inline-flex items-center gap-1.5">
+              <ArtSvgIcon v-if="row.icon" :icon="row.icon" class="text-base" />
+              <span>{{ row.title }}</span>
+            </span>
+          </template>
+        </ElTableColumn>
         <ElTableColumn prop="type" label="类型" width="110">
           <template #default="{ row }"
             ><ElTag>{{ menuTypeLabel(row.type) }}</ElTag></template
@@ -63,7 +71,7 @@
               v-auth="'menu:create'"
               link
               type="primary"
-              @click="openEditor(undefined, row.id)"
+              @click="openEditor(undefined, row)"
             >
               新增子项
             </ElButton>
@@ -75,26 +83,26 @@
     </ElCard>
 
     <ElDialog v-model="visible" class="system-dialog" :title="form.id ? '编辑菜单' : '新增菜单'">
-      <ElForm label-width="100px">
-        <ElFormItem label="类型" required>
+      <ElForm ref="menuFormRef" :model="form" :rules="menuRules" label-width="100px">
+        <ElFormItem label="类型" prop="type">
           <ElRadioGroup v-model="form.type" :disabled="Boolean(form.id)">
             <ElRadioButton v-for="item in menuTypes" :key="item" :value="item">
               {{ typeLabels[item] }}
             </ElRadioButton>
           </ElRadioGroup>
         </ElFormItem>
-        <ElFormItem label="父级">
+        <ElFormItem label="父级" prop="parentId">
           <ElTreeSelect v-model="form.parentId" :data="parentOptions" check-strictly clearable />
         </ElFormItem>
-        <ElFormItem label="标题" required><ElInput v-model="form.title" /></ElFormItem>
-        <ElFormItem v-if="form.type !== 'BUTTON'" label="路由名称">
-          <ElInput v-model="form.name" />
+        <ElFormItem label="标题" prop="title"><ElInput v-model="form.title" /></ElFormItem>
+        <ElFormItem v-if="form.type !== 'BUTTON'" label="路由名称" prop="name">
+          <ElInput v-model="form.name" placeholder="全局唯一英文标识，如 SystemAsset" />
         </ElFormItem>
-        <ElFormItem v-if="form.type !== 'BUTTON'" label="路由路径" required>
+        <ElFormItem v-if="form.type !== 'BUTTON'" label="路由路径" prop="path">
           <ElInput v-model="form.path" placeholder="使用绝对路径，例如 /system/user" />
         </ElFormItem>
-        <ElFormItem v-if="form.type === 'PAGE'" label="页面组件" required>
-          <ElSelect v-model="form.component" filterable>
+        <ElFormItem v-if="form.type === 'PAGE'" label="页面组件" prop="component">
+          <ElSelect v-model="form.component" filterable placeholder="从组件清单中选择">
             <ElOption
               v-for="item in components"
               :key="item.key"
@@ -103,14 +111,18 @@
             />
           </ElSelect>
         </ElFormItem>
-        <ElFormItem v-if="['IFRAME', 'EXTERNAL'].includes(form.type)" label="链接" required>
-          <ElInput v-model="form.link" />
+        <ElFormItem v-if="['IFRAME', 'EXTERNAL'].includes(form.type)" label="链接" prop="link">
+          <ElInput v-model="form.link" placeholder="必须以 https:// 开头" />
         </ElFormItem>
-        <ElFormItem v-if="form.type === 'BUTTON'" label="权限标识" required>
+        <ElFormItem v-if="form.type === 'BUTTON'" label="权限标识" prop="authMark">
           <ElInput v-model="form.authMark" placeholder="例如 user:create" />
         </ElFormItem>
-        <ElFormItem label="图标">
-          <ElInput v-model="form.icon" placeholder="Iconify 图标名" />
+        <ElFormItem label="图标" prop="icon">
+          <ElInput v-model="form.icon" placeholder="Iconify 图标名，如 ri:user-3-line">
+            <template #prefix>
+              <ArtSvgIcon v-if="form.icon" :icon="form.icon" class="text-base" />
+            </template>
+          </ElInput>
         </ElFormItem>
         <ElFormItem label="排序"><ElInputNumber v-model="form.sort" :min="0" /></ElFormItem>
         <ElFormItem v-if="form.type !== 'BUTTON'" label="文字徽章">
@@ -163,7 +175,7 @@
     type MenuItem
   } from '@/api/system-manage'
   import SystemPageHeader from '@/components/business/system-page-header/index.vue'
-  import { ElMessageBox } from 'element-plus'
+  import { ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
 
   defineOptions({ name: 'SystemMenu' })
 
@@ -179,6 +191,7 @@
   const menus = ref<MenuItem[]>([])
   const components = ref<Array<{ key: string; source: string }>>([])
   const tableRef = ref()
+  const menuFormRef = ref<FormInstance>()
   const loading = ref(false)
   const saving = ref(false)
   const visible = ref(false)
@@ -205,6 +218,31 @@
     textBadge: ''
   })
   const form = reactive(emptyForm())
+  const menuRules = computed<FormRules>(() => ({
+    title: [{ required: true, message: '请输入标题', trigger: 'blur' }],
+    parentId:
+      form.type === 'BUTTON'
+        ? [{ required: true, message: '按钮必须选择父级页面', trigger: 'change' }]
+        : [],
+    name:
+      form.type !== 'BUTTON'
+        ? [{ required: true, message: '请输入路由名称', trigger: 'blur' }]
+        : [],
+    path:
+      form.type !== 'BUTTON'
+        ? [{ required: true, message: '请输入路由路径', trigger: 'blur' }]
+        : [],
+    component:
+      form.type === 'PAGE'
+        ? [{ required: true, message: '请选择页面组件', trigger: 'change' }]
+        : [],
+    link: ['IFRAME', 'EXTERNAL'].includes(form.type)
+      ? [{ required: true, message: '请输入 HTTPS 链接', trigger: 'blur' }]
+      : [],
+    authMark:
+      form.type === 'BUTTON' ? [{ required: true, message: '请输入权限标识', trigger: 'blur' }] : []
+  }))
+
   const parentOptions = computed(() => {
     const map = (items: MenuItem[]): any[] =>
       items
@@ -238,6 +276,12 @@
     return filter(menus.value)
   })
 
+  function resetFilter() {
+    query.keyword = ''
+    query.type = ''
+    query.status = ''
+  }
+
   async function toggleExpansion() {
     expanded.value = !expanded.value
     await nextTick()
@@ -262,16 +306,18 @@
     }
   }
 
-  function openEditor(row?: MenuItem, parentId?: number) {
-    Object.assign(form, emptyForm(), row || {}, { parentId: parentId ?? row?.parentId })
+  function openEditor(row?: MenuItem, parent?: MenuItem) {
+    const defaultType: MenuItem['type'] = parent?.type === 'PAGE' ? 'BUTTON' : 'PAGE'
+    Object.assign(form, emptyForm(), { type: defaultType }, row || {}, {
+      parentId: parent?.id ?? row?.parentId
+    })
     visible.value = true
+    void nextTick(() => menuFormRef.value?.clearValidate())
   }
 
   async function save() {
-    if (!form.title) return ElMessage.warning('请填写标题')
-    if (form.type === 'BUTTON' && !form.parentId) {
-      return ElMessage.warning('按钮必须属于页面')
-    }
+    const valid = await menuFormRef.value?.validate().catch(() => false)
+    if (!valid) return
     saving.value = true
     try {
       if (form.id) await updateMenu(form.id, form)
@@ -285,8 +331,15 @@
   }
 
   async function remove(row: MenuItem) {
-    await ElMessageBox.confirm(`确定删除“${row.title}”及其关联吗？`, '删除确认')
+    try {
+      await ElMessageBox.confirm(`确定删除“${row.title}”及其关联吗？`, '删除确认', {
+        type: 'warning'
+      })
+    } catch {
+      return
+    }
     await deleteMenu(row.id)
+    ElMessage.success('删除成功')
     await load()
   }
 

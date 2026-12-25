@@ -1,4 +1,4 @@
-import request from '@/utils/http'
+import request, { axiosInstance } from '@/utils/http'
 import type { PublicSystemSettings } from '@/config/runtime'
 
 export interface Page<T> {
@@ -155,6 +155,17 @@ export interface ApiResourceDetail {
   roleIds: number[]
 }
 
+export interface BusinessFileItem {
+  id: number
+  kind: string
+  originalName: string
+  contentType: string
+  size: number
+  url: string
+  uploadedBy?: number
+  createdAt: string
+}
+
 export const fetchGetUserList = (params: Record<string, unknown>) =>
   request.get<Page<UserItem>>({ url: '/api/v1/users', params })
 export const createUser = (data: Record<string, unknown>) =>
@@ -169,8 +180,10 @@ export const updateUserRoles = (id: number, roleIds: number[]) =>
 export const resetUserPassword = (id: number, password: string) =>
   request.post<void>({ url: `/api/v1/users/${id}/reset-password`, data: { password } })
 
-export const fetchGetRoleList = (params: Record<string, unknown>) =>
-  request.get<Page<RoleItem>>({ url: '/api/v1/roles', params })
+export const fetchGetRoleList = (
+  params: Record<string, unknown>,
+  options?: { showErrorMessage?: boolean }
+) => request.get<Page<RoleItem>>({ url: '/api/v1/roles', params, ...options })
 export const createRole = (data: Record<string, unknown>) =>
   request.post<RoleItem>({ url: '/api/v1/roles', data })
 export const updateRole = (id: number, data: Record<string, unknown>) =>
@@ -196,8 +209,8 @@ export const updateRoleApiPermissions = (id: number, apiResourceIds: number[], e
     headers: { 'If-Match': etag }
   })
 
-export const fetchDepartments = (tree = true) =>
-  request.get<DepartmentItem[]>({ url: '/api/v1/departments', params: { tree } })
+export const fetchDepartments = (tree = true, options?: { showErrorMessage?: boolean }) =>
+  request.get<DepartmentItem[]>({ url: '/api/v1/departments', params: { tree }, ...options })
 export const createDepartment = (data: Partial<DepartmentItem>) =>
   request.post<DepartmentItem>({ url: '/api/v1/departments', data })
 export const updateDepartment = (id: number, data: Partial<DepartmentItem>) =>
@@ -221,10 +234,14 @@ export const updateDictionaryItem = (id: number, data: Partial<DictionaryItem>) 
   request.put<DictionaryItem>({ url: `/api/v1/dictionary-items/${id}`, data })
 export const deleteDictionaryItem = (id: number) =>
   request.del<void>({ url: `/api/v1/dictionary-items/${id}` })
-export const fetchDictionary = (code: string) =>
-  request.get<DictionaryResult>({ url: `/api/v1/dictionaries/${encodeURIComponent(code)}` })
+export const fetchDictionary = (code: string, options?: { showErrorMessage?: boolean }) =>
+  request.get<DictionaryResult>({
+    url: `/api/v1/dictionaries/${encodeURIComponent(code)}`,
+    ...options
+  })
 
-export const fetchGetMenuList = () => request.get<MenuItem[]>({ url: '/api/v1/menus' })
+export const fetchGetMenuList = (options?: { showErrorMessage?: boolean }) =>
+  request.get<MenuItem[]>({ url: '/api/v1/menus', ...options })
 export const createMenu = (data: Partial<MenuItem>) =>
   request.post<MenuItem>({ url: '/api/v1/menus', data })
 export const updateMenu = (id: number, data: Partial<MenuItem>) =>
@@ -238,13 +255,16 @@ export const fetchApiResources = (params: Record<string, unknown> = {}) =>
 export const fetchApiResource = (id: number) =>
   request.get<ApiResourceDetail>({ url: `/api/v1/api-resources/${id}` })
 export const updateApiResource = (id: number, data: Partial<ApiResourceItem>) =>
-  request.put<ApiResourceItem>({ url: `/api/v1/api-resources/${id}`, data })
+  request.put<ApiResourceDetail>({ url: `/api/v1/api-resources/${id}`, data })
 export const fetchRuntimeApis = () =>
   request.get<ApiResourceItem[]>({ url: '/api/v1/api-resources/runtime' })
 export const previewApiReconcile = () =>
   request.get<ReconcilePreview>({ url: '/api/v1/api-resources/reconcile/preview' })
 export const reconcileApis = (fingerprint: string) =>
-  request.post<ReconcilePreview>({ url: '/api/v1/api-resources/reconcile', data: { fingerprint } })
+  request.post<{ fingerprint: string; applied: number }>({
+    url: '/api/v1/api-resources/reconcile',
+    data: { fingerprint }
+  })
 
 export const fetchOperationLogs = (params: Record<string, unknown>) =>
   request.get<Page<OperationLogItem>>({ url: '/api/v1/operation-logs', params })
@@ -269,4 +289,33 @@ export const uploadBrandAsset = (kind: 'logo' | 'favicon', file: File) => {
   data.append('kind', kind)
   data.append('file', file)
   return request.post<{ url: string }>({ url: '/api/v1/system/settings/assets', data })
+}
+
+export const fetchBusinessFiles = (params: Record<string, unknown> = {}) =>
+  request.get<Page<BusinessFileItem>>({ url: '/api/v1/files', params })
+
+export const uploadBusinessFile = (file: File) => {
+  const data = new FormData()
+  data.append('file', file)
+  return request.post<BusinessFileItem>({ url: '/api/v1/files', data })
+}
+
+export const deleteBusinessFile = (id: number) =>
+  request.del<{ id: number }>({ url: `/api/v1/files/${id}` })
+
+export const downloadBusinessFile = async (id: number, filename: string) => {
+  const response = await axiosInstance.get<Blob>(`/api/v1/files/${id}/download`, {
+    responseType: 'blob'
+  })
+  const objectUrl = URL.createObjectURL(response.data)
+  try {
+    const link = document.createElement('a')
+    link.href = objectUrl
+    link.download = filename
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+  } finally {
+    URL.revokeObjectURL(objectUrl)
+  }
 }

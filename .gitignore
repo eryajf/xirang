@@ -10,7 +10,7 @@
 
 build.sh
 logs
-xirang
+/xirang
 data
 
 # Test binary, built with `go test -c`

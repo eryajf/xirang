@@ -29,7 +29,7 @@ func ensureDictionaryMenu(db *gorm.DB) error {
 		name := "SystemDictionary" + action
 		var button Menu
 		if err := db.Where("name = ?", name).First(&button).Error; errors.Is(err, gorm.ErrRecordNotFound) {
-			button = Menu{ParentID: &page.ID, Type: "BUTTON", Name: name, Title: action, AuthMark: "dictionary:" + action, Sort: (index + 1) * 10, Status: "ENABLED"}
+			button = Menu{ParentID: &page.ID, Type: "BUTTON", Name: name, Title: buttonActionTitle(action), AuthMark: "dictionary:" + action, Sort: (index + 1) * 10, Status: "ENABLED"}
 			if err := db.Create(&button).Error; err != nil {
 				return err
 			}
@@ -53,6 +53,7 @@ func ensureSystemMenuIcons(db *gorm.DB) error {
 		"SystemSettings":   "ri:settings-4-line",
 		"UserCenter":       "ri:user-line",
 		"SystemDictionary": "ri:book-2-line",
+		"SystemFile":       "ri:folder-3-line",
 	}
 	for name, icon := range icons {
 		if err := db.Model(&Menu{}).Where("name = ? AND (icon = '' OR icon IS NULL)", name).Update("icon", icon).Error; err != nil {

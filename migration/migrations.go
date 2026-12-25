@@ -238,8 +238,107 @@ func Apply(db *gorm.DB) error {
 			return err
 		}
 	}
+	applied, err = migrationApplied(db, 11)
+	if err != nil {
+		return err
+	}
+	if !applied {
+		if err := db.Transaction(func(tx *gorm.DB) error {
+			if err := upgradeSystemAssetsNullableUploader(tx); err != nil {
+				return fmt.Errorf("migration 11 system_assets.uploaded_by: %w", err)
+			}
+			return tx.Create(&SchemaMigration{Version: 11, AppliedAt: time.Now().UTC()}).Error
+		}); err != nil {
+			return err
+		}
+	}
 
 	return nil
+}
+
+// upgradeSystemAssetsNullableUploader migrates legacy databases where
+// system_assets.uploaded_by was NOT NULL with ON DELETE RESTRICT to nullable
+// with ON DELETE SET NULL so users who uploaded files can still be deleted.
+func upgradeSystemAssetsNullableUploader(tx *gorm.DB) error {
+	if !tx.Migrator().HasTable(&SystemAsset{}) {
+		return nil
+	}
+	switch tx.Dialector.Name() {
+	case "sqlite":
+		type columnInfo struct {
+			Name    string
+			NotNull int
+		}
+		var cols []columnInfo
+		if err := tx.Raw("PRAGMA table_info('system_assets')").Scan(&cols).Error; err != nil {
+			return err
+		}
+		needsRebuild := false
+		for _, col := range cols {
+			if col.Name == "uploaded_by" && col.NotNull != 0 {
+				needsRebuild = true
+				break
+			}
+		}
+		if !needsRebuild {
+			type fkInfo struct {
+				From     string
+				OnDelete string `gorm:"column:on_delete"`
+			}
+			var fks []fkInfo
+			if err := tx.Raw("PRAGMA foreign_key_list('system_assets')").Scan(&fks).Error; err != nil {
+				return err
+			}
+			for _, fk := range fks {
+				if fk.From == "uploaded_by" && !strings.EqualFold(fk.OnDelete, "SET NULL") {
+					needsRebuild = true
+					break
+				}
+			}
+		}
+		if !needsRebuild {
+			return nil
+		}
+		if err := tx.Exec("ALTER TABLE system_assets RENAME TO system_assets_legacy").Error; err != nil {
+			return err
+		}
+		for _, indexName := range []string{"idx_system_assets_kind", "idx_system_assets_stored_name", "idx_system_assets_uploaded_by"} {
+			if err := tx.Exec("DROP INDEX IF EXISTS " + indexName).Error; err != nil {
+				return err
+			}
+		}
+		if err := tx.Migrator().CreateTable(&SystemAsset{}); err != nil {
+			return err
+		}
+		if err := tx.Exec(`INSERT INTO system_assets (id, created_at, updated_at, kind, original_name, stored_name, content_type, size, url, uploaded_by)
+			SELECT id, created_at, updated_at, kind, original_name, stored_name, content_type, size, url,
+			CASE WHEN uploaded_by = 0 THEN NULL ELSE uploaded_by END
+			FROM system_assets_legacy`).Error; err != nil {
+			return err
+		}
+		return tx.Exec("DROP TABLE system_assets_legacy").Error
+	case "mysql":
+		var constraintNames []string
+		if err := tx.Raw(`SELECT CONSTRAINT_NAME FROM INFORMATION_SCHEMA.KEY_COLUMN_USAGE
+			WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'system_assets'
+			AND COLUMN_NAME = 'uploaded_by' AND REFERENCED_TABLE_NAME IS NOT NULL`).Scan(&constraintNames).Error; err != nil {
+			return err
+		}
+		for _, name := range constraintNames {
+			if err := tx.Exec("ALTER TABLE system_assets DROP FOREIGN KEY `" + name + "`").Error; err != nil {
+				return err
+			}
+		}
+		if err := tx.Exec("ALTER TABLE system_assets MODIFY COLUMN uploaded_by BIGINT UNSIGNED NULL").Error; err != nil {
+			return err
+		}
+		if err := tx.Exec("UPDATE system_assets SET uploaded_by = NULL WHERE uploaded_by = 0").Error; err != nil {
+			return err
+		}
+		return tx.Migrator().CreateConstraint(&SystemAsset{}, "Uploader")
+	default:
+		return nil
+	}
 }
 
 func ensureUserCenterMenu(db *gorm.DB) error {
@@ -617,6 +716,7 @@ func ensureSystemMenuCatalog(tx *gorm.DB, systemID uint) error {
 		{"SystemAPI", "API 管理", "/system/api", "/system/api-resource", "ri:code-box-line", 50},
 		{"SystemLog", "操作日志", "/system/log", "/system/operation-log", "ri:file-list-3-line", 60},
 		{"SystemSettings", "系统设置", "/system/settings", "/system/settings", "ri:settings-4-line", 70},
+		{"SystemFile", "文件管理", "/system/file", "/system/file", "ri:folder-3-line", 78},
 		{"UserCenter", "个人中心", "/system/user-center", "/system/user-center", "ri:user-line", 80},
 	}
 	actions := map[string][]string{
@@ -624,6 +724,7 @@ func ensureSystemMenuCatalog(tx *gorm.DB, systemID uint) error {
 		"SystemRole":       {"create", "update", "delete", "menu-permissions", "api-permissions"},
 		"SystemDepartment": {"create", "update", "delete"}, "SystemMenu": {"create", "update", "delete"},
 		"SystemAPI": {"update", "reconcile"}, "SystemLog": {"purge"}, "SystemSettings": {"update", "upload"},
+		"SystemFile": {"upload", "download", "delete"},
 	}
 	for _, expected := range pages {
 		var page Menu
@@ -646,7 +747,7 @@ func ensureSystemMenuCatalog(tx *gorm.DB, systemID uint) error {
 			err := tx.Where("name = ?", name).First(&button).Error
 			if errors.Is(err, gorm.ErrRecordNotFound) {
 				mark := strings.TrimPrefix(page.Path, "/system/") + ":" + action
-				button = Menu{ParentID: &page.ID, Type: "BUTTON", Name: name, Title: action, AuthMark: mark, Sort: (index + 1) * 10, Status: "ENABLED"}
+				button = Menu{ParentID: &page.ID, Type: "BUTTON", Name: name, Title: buttonActionTitle(action), AuthMark: mark, Sort: (index + 1) * 10, Status: "ENABLED"}
 				if err := tx.Create(&button).Error; err != nil {
 					return err
 				}
@@ -879,4 +980,25 @@ func kebabToPascal(value string) string {
 		parts[i] = titleIdentifier(part)
 	}
 	return strings.Join(parts, "")
+}
+
+func buttonActionTitle(action string) string {
+	titles := map[string]string{
+		"create":           "新增",
+		"update":           "编辑",
+		"delete":           "删除",
+		"reset-password":   "重置密码",
+		"status":           "变更状态",
+		"roles":            "分配角色",
+		"menu-permissions": "菜单授权",
+		"api-permissions":  "API 授权",
+		"reconcile":        "发现同步",
+		"purge":            "清理日志",
+		"upload":           "上传",
+		"download":         "下载",
+	}
+	if label, ok := titles[action]; ok {
+		return label
+	}
+	return action
 }

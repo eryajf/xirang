@@ -58,11 +58,13 @@ go run ./cmd/xirang module init asset-center
 go run ./cmd/xirang module init asset-center --dry-run
 ```
 
-生成器拒绝路径穿越、非小写 kebab 名称、核心保留名称和已存在文件。它会创建 `model/`、`service/`、`logic/`、`controller/`、`routes/`、`modules/` 以及 `ui/src/views/` 下的同名骨架。`modules/<name>.go` 是编译期适配器：Go 构建时通过 `init` 显式注册该模块，运行时不会扫描目录、加载插件或执行外部代码。
+生成器拒绝路径穿越、非小写 kebab 名称、核心保留名称和已存在文件。它会按精简单层约定创建 `model/<name>/entities.go`、`controller/<name>/handlers.go`、`routes/<name>/register.go`、`modules/<name>.go` 以及 `ui/src/views/<name>/index.vue`。`module.Definition` 同时提供可选 `Migrate(*gorm.DB) error` 钩子与 `registrar.DB()`，在请求内可通过 `common.RequestDB(c, db)` 自动加入框架事务，并使用 `public/tools.OK` 输出统一响应包。`modules/<name>.go` 是编译期适配器：Go 构建时通过 `init` 显式注册该模块，运行时不会扫描目录、加载插件或执行外部代码。
+
+前端业务页如需读取字典项，可直接使用 `useDict(code)`（位于 `ui/src/hooks/business/useDict.ts`），它内置轻量内存缓存并自动对接 `/api/v1/dictionaries/:code`。
 
 生成后按以下顺序接入：
 
-1. 补全实体、DTO、服务、业务规则和控制器；保留 `routes/<name>/register.go` 中的 `RouteMeta` 声明作为 API 权限发现的唯一来源。
+1. 补全实体、迁移和控制器处理函数；保留 `routes/<name>/register.go` 中的 `RouteMeta` 声明作为 API 权限发现的唯一来源。
 2. 执行 `pnpm --dir ui routes:manifest`，提交组件清单更新；创建 `PAGE` 菜单时使用生成的 `/<name>` 组件键。
 3. 重启服务，在“系统管理 → API 管理”中发现并审核新接口，再分配给角色。
 4. 在菜单管理中创建页面菜单和按钮权限；不要在数据库中手工创建或修改 API 的 method/path。

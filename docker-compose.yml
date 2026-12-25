@@ -1,0 +1,56 @@
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: xirang
+      MYSQL_USER: xirang
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-replace-with-strong-db-password}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-replace-with-strong-root-password}
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    volumes:
+      - xirang-mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${MYSQL_ROOT_PASSWORD:-replace-with-strong-root-password}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  xirang:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    ports:
+      - "${SYSTEM_PORT:-8888}:8888"
+    environment:
+      SYSTEM_MODE: release
+      SYSTEM_PORT: 8888
+      DATABASE_DRIVER: mysql
+      DATABASE_SOURCE: "xirang:${MYSQL_PASSWORD:-replace-with-strong-db-password}@tcp(mysql:3306)/xirang?charset=utf8mb4&parseTime=True&loc=UTC"
+      JWT_KEY: ${JWT_KEY:?JWT_KEY must contain at least 32 random bytes}
+      INITIAL_ADMIN_PASSWORD: ${INITIAL_ADMIN_PASSWORD:?INITIAL_ADMIN_PASSWORD must contain 12 to 128 characters}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-https://admin.example.com}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+      ENABLE_REFERENCE_MENUS: ${ENABLE_REFERENCE_MENUS:-false}
+      ENABLE_DEMO_DATA: ${ENABLE_DEMO_DATA:-false}
+      AUDIT_READ_OPERATIONS: ${AUDIT_READ_OPERATIONS:-false}
+      EXPOSE_METRICS: ${EXPOSE_METRICS:-false}
+      EXPOSE_OPENAPI: ${EXPOSE_OPENAPI:-false}
+    volumes:
+      - xirang-uploads:/app/data
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8888/readyz"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+
+volumes:
+  xirang-mysql-data:
+  xirang-uploads:

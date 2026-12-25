@@ -18,6 +18,12 @@ import (
 	"gorm.io/gorm"
 )
 
+func newCoreTestApp(t *testing.T) *App {
+	t.Helper()
+	t.Setenv("ENABLE_DEMO_DATA", "false")
+	return newTestApp(t)
+}
+
 func newTestApp(t *testing.T) *App {
 	t.Helper()
 	t.Setenv("DATABASE_DRIVER", "sqlite3")
@@ -68,6 +74,7 @@ func newTestApp(t *testing.T) *App {
 		"/system/menu":                         "src/views/system/menu/index.vue",
 		"/system/department":                   "src/views/system/department/index.vue",
 		"/system/dictionary":                   "src/views/system/dictionary/index.vue",
+		"/system/file":                         "src/views/system/file/index.vue",
 		"/system/api-resource":                 "src/views/system/api-resource/index.vue",
 		"/system/operation-log":                "src/views/system/operation-log/index.vue",
 		"/system/settings":                     "src/views/system/settings/index.vue",
@@ -161,7 +168,7 @@ func TestDemoDataCanBeDisabled(t *testing.T) {
 
 func TestReferenceMenusCanBeDisabledAndRestored(t *testing.T) {
 	t.Setenv("ENABLE_REFERENCE_MENUS", "false")
-	app := newTestApp(t)
+	app := newCoreTestApp(t)
 	var disabled int64
 	if err := app.db.Model(&Menu{}).Where("name IN ? AND status = ?", []string{"Dashboard", "Template", "Widgets", "Examples"}, "DISABLED").Count(&disabled).Error; err != nil {
 		t.Fatal(err)
@@ -202,7 +209,7 @@ func TestReferenceMenusCanBeDisabledAndRestored(t *testing.T) {
 }
 
 func TestHealthAndReadiness(t *testing.T) {
-	app := newTestApp(t)
+	app := newCoreTestApp(t)
 	defer app.Close()
 	for _, target := range []string{"/healthz", "/readyz"} {
 		response := performJSON(app, http.MethodGet, target, nil, nil)
@@ -213,7 +220,7 @@ func TestHealthAndReadiness(t *testing.T) {
 }
 
 func TestNewCanStartTwiceAgainstTheSameSQLiteDatabase(t *testing.T) {
-	first := newTestApp(t)
+	first := newCoreTestApp(t)
 	var menuCountBefore int64
 	if err := first.db.Model(&Menu{}).Count(&menuCountBefore).Error; err != nil {
 		t.Fatal(err)
@@ -233,8 +240,8 @@ func TestNewCanStartTwiceAgainstTheSameSQLiteDatabase(t *testing.T) {
 	if err := second.db.Model(&SchemaMigration{}).Count(&migrationCount).Error; err != nil {
 		t.Fatal(err)
 	}
-	if migrationCount != 10 {
-		t.Fatalf("schema migration count = %d, want 10", migrationCount)
+	if migrationCount != 11 {
+		t.Fatalf("schema migration count = %d, want 11", migrationCount)
 	}
 	if err := second.db.Model(&User{}).Where("username = ?", "admin").Count(&adminCount).Error; err != nil {
 		t.Fatal(err)
@@ -258,7 +265,7 @@ func TestNewCanStartTwiceAgainstTheSameSQLiteDatabase(t *testing.T) {
 }
 
 func TestMigration7RestoresUserCenterRouteIdempotently(t *testing.T) {
-	app := newTestApp(t)
+	app := newCoreTestApp(t)
 	if err := app.db.Where("name = ?", "UserCenter").Delete(&Menu{}).Error; err != nil {
 		t.Fatal(err)
 	}
@@ -288,7 +295,7 @@ func TestMigration7RestoresUserCenterRouteIdempotently(t *testing.T) {
 }
 
 func TestReferenceMenusAndArtRouteMetadata(t *testing.T) {
-	app := newTestApp(t)
+	app := newCoreTestApp(t)
 	var roots []Menu
 	if err := app.db.Where("parent_id IS NULL").Order("sort,id").Find(&roots).Error; err != nil {
 		t.Fatal(err)
@@ -406,7 +413,7 @@ func TestDirectoryRedirectFallsBackToFirstAccessiblePage(t *testing.T) {
 }
 
 func TestReferencePageComponentsExistInManifest(t *testing.T) {
-	app := newTestApp(t)
+	app := newCoreTestApp(t)
 	var pages []Menu
 	if err := app.db.Where("type = ? AND path NOT LIKE ?", "PAGE", "/system/%").Find(&pages).Error; err != nil {
 		t.Fatal(err)
@@ -419,7 +426,7 @@ func TestReferencePageComponentsExistInManifest(t *testing.T) {
 }
 
 func TestReferenceMenuSeedRejectsNameConflict(t *testing.T) {
-	app := newTestApp(t)
+	app := newCoreTestApp(t)
 	if err := app.db.Model(&Menu{}).Where("name = ?", "Dashboard").Update("title", "冲突标题").Error; err != nil {
 		t.Fatal(err)
 	}
@@ -724,7 +731,7 @@ func assertMenuChildCount(t *testing.T, app *App, parentName string, want int64)
 }
 
 func TestFallbackSemantics(t *testing.T) {
-	app := newTestApp(t)
+	app := newCoreTestApp(t)
 	apiMissing := performJSON(app, http.MethodGet, "/api", nil, nil)
 	if apiMissing.Code != http.StatusNotFound || !bytes.Contains(apiMissing.Body.Bytes(), []byte(`"key":"API_NOT_FOUND"`)) {
 		t.Fatalf("API fallback = %d %s", apiMissing.Code, apiMissing.Body.String())
@@ -740,7 +747,7 @@ func TestFallbackSemantics(t *testing.T) {
 }
 
 func TestUnclassifiedAPIFailsClosedAndIsDiscovered(t *testing.T) {
-	app := newTestApp(t)
+	app := newCoreTestApp(t)
 	app.engine.GET("/api/v1/raw-route", func(c *gin.Context) { c.JSON(http.StatusOK, gin.H{"unsafe": true}) })
 	response := performJSON(app, http.MethodGet, "/api/v1/raw-route", nil, nil)
 	if response.Code != http.StatusForbidden || !bytes.Contains(response.Body.Bytes(), []byte(`"key":"UNCLASSIFIED_API"`)) {

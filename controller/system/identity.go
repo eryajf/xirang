@@ -45,8 +45,12 @@ func (a *App) listUsers(c *gin.Context) {
 	if status := c.Query("status"); status != "" {
 		query = query.Where("status = ?", status)
 	}
-	if dept := c.Query("departmentId"); dept != "" {
-		query = query.Where("department_id = ?", dept)
+	if dept := strings.TrimSpace(c.Query("departmentId")); dept != "" {
+		if deptID, parseErr := strconv.ParseUint(dept, 10, 64); parseErr == nil && deptID > 0 {
+			query = query.Where("department_id = ?", uint(deptID))
+		} else {
+			query = query.Where("1 = 0")
+		}
 	}
 	var total int64
 	if err := query.Count(&total).Error; err != nil {
@@ -78,6 +82,9 @@ func (a *App) createUser(c *gin.Context) {
 		raw.Username = raw.UserName
 	}
 	if raw.RoleIDs != nil && !a.allowInlineRoleAssignment(c, *raw.RoleIDs) {
+		return
+	}
+	if !a.allowDepartmentMutation(c, raw.DepartmentID, nil, true) {
 		return
 	}
 	username := strings.ToLower(strings.TrimSpace(raw.Username))
@@ -198,8 +205,11 @@ func (a *App) updateUser(c *gin.Context) {
 		notFoundOrInternal(c, err, "user")
 		return
 	}
+	if !a.allowDepartmentMutation(c, input.DepartmentID, user.DepartmentID, false) {
+		return
+	}
 	if user.Status == "ENABLED" && status == "DISABLED" {
-		if err := a.ensureNotLastSuperUser(user.ID, nil); err != nil {
+		if err := a.ensureNotLastSuperUser(a.dbFor(c), user.ID, nil); err != nil {
 			fail(c, 409, "LAST_SUPER_ADMIN_REQUIRED", err.Error())
 			return
 		}
@@ -208,7 +218,7 @@ func (a *App) updateUser(c *gin.Context) {
 		if !a.allowInlineRoleAssignment(c, *input.RoleIDs) {
 			return
 		}
-		if err := a.ensureNotLastSuperUser(user.ID, *input.RoleIDs); err != nil {
+		if err := a.ensureNotLastSuperUser(a.dbFor(c), user.ID, *input.RoleIDs); err != nil {
 			fail(c, 409, "LAST_SUPER_ADMIN_REQUIRED", err.Error())
 			return
 		}
@@ -266,11 +276,14 @@ func (a *App) deleteUser(c *gin.Context) {
 		fail(c, 409, "SELF_DELETE", "cannot delete current user")
 		return
 	}
-	if err := a.ensureNotLastSuperUser(id, nil); err != nil {
+	if err := a.ensureNotLastSuperUser(a.dbFor(c), id, nil); err != nil {
 		fail(c, 409, "LAST_SUPER_ADMIN_REQUIRED", err.Error())
 		return
 	}
 	err := a.dbFor(c).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Model(&SystemAsset{}).Where("uploaded_by = ?", id).Update("uploaded_by", nil).Error; err != nil {
+			return err
+		}
 		if err := tx.Where("user_id = ?", id).Delete(&UserRole{}).Error; err != nil {
 			return err
 		}
@@ -316,7 +329,7 @@ func (a *App) setUserStatus(c *gin.Context) {
 		return
 	}
 	if status == "DISABLED" {
-		if err := a.ensureNotLastSuperUser(id, nil); err != nil {
+		if err := a.ensureNotLastSuperUser(a.dbFor(c), id, nil); err != nil {
 			fail(c, 409, "LAST_SUPER_ADMIN_REQUIRED", err.Error())
 			return
 		}
@@ -417,7 +430,7 @@ func (a *App) setUserRoles(c *gin.Context) {
 		fail(c, 403, "SUPER_ROLE_FORBIDDEN", "only a super administrator may change super administrator membership")
 		return
 	}
-	if err := a.ensureNotLastSuperUser(id, input.RoleIDs); err != nil {
+	if err := a.ensureNotLastSuperUser(a.dbFor(c), id, input.RoleIDs); err != nil {
 		fail(c, 409, "LAST_SUPER_ADMIN_REQUIRED", err.Error())
 		return
 	}
@@ -597,17 +610,100 @@ func scopeRank(scope string) int {
 	}
 }
 
-func (a *App) ensureNotLastSuperUser(userID uint, newRoleIDs []uint) error {
+func (a *App) allowDepartmentMutation(c *gin.Context, targetDept, existingDept *uint, isCreate bool) bool {
+	identity, ok := currentIdentity(c)
+	if !ok {
+		fail(c, http.StatusUnauthorized, "UNAUTHENTICATED", "authentication required")
+		return false
+	}
+	if identity.IsSuper {
+		return true
+	}
+	scope := authz.EffectiveScope(identitySubject(identity))
+	switch scope {
+	case authz.ScopeAll:
+		return true
+	case authz.ScopeSelf:
+		if isCreate {
+			fail(c, http.StatusForbidden, "DATA_SCOPE_FORBIDDEN", "data scope does not allow creating users")
+			return false
+		}
+		if !sameUintPtr(targetDept, existingDept) {
+			fail(c, http.StatusForbidden, "DATA_SCOPE_FORBIDDEN", "cannot move user outside your data scope")
+			return false
+		}
+		return true
+	case authz.ScopeDepartment:
+		if identity.User.DepartmentID == nil || targetDept == nil || *targetDept != *identity.User.DepartmentID {
+			fail(c, http.StatusForbidden, "DATA_SCOPE_FORBIDDEN", "target department is outside your data scope")
+			return false
+		}
+		return true
+	case authz.ScopeDepartmentAndChildren:
+		if identity.User.DepartmentID == nil || targetDept == nil {
+			fail(c, http.StatusForbidden, "DATA_SCOPE_FORBIDDEN", "target department is outside your data scope")
+			return false
+		}
+		allowed, err := a.departmentWithinSubtree(a.dbFor(c), *identity.User.DepartmentID, *targetDept)
+		if err != nil {
+			fail(c, http.StatusInternalServerError, "DATA_SCOPE_FAILED", "verify department scope failed")
+			return false
+		}
+		if !allowed {
+			fail(c, http.StatusForbidden, "DATA_SCOPE_FORBIDDEN", "target department is outside your data scope")
+			return false
+		}
+		return true
+	default:
+		fail(c, http.StatusForbidden, "DATA_SCOPE_FORBIDDEN", "target department is outside your data scope")
+		return false
+	}
+}
+
+func sameUintPtr(left, right *uint) bool {
+	if left == nil || right == nil {
+		return left == right
+	}
+	return *left == *right
+}
+
+func (a *App) departmentWithinSubtree(db *gorm.DB, rootID, targetID uint) (bool, error) {
+	if rootID == targetID {
+		return true, nil
+	}
+	visited := map[uint]bool{rootID: true}
+	frontier := []uint{rootID}
+	for len(frontier) > 0 {
+		var children []uint
+		if err := db.Model(&Department{}).Where("parent_id IN ?", frontier).Pluck("id", &children).Error; err != nil {
+			return false, err
+		}
+		next := make([]uint, 0, len(children))
+		for _, child := range children {
+			if child == targetID {
+				return true, nil
+			}
+			if !visited[child] {
+				visited[child] = true
+				next = append(next, child)
+			}
+		}
+		frontier = next
+	}
+	return false, nil
+}
+
+func (a *App) ensureNotLastSuperUser(db *gorm.DB, userID uint, newRoleIDs []uint) error {
 	var super Role
-	if err := a.db.Where("code = ?", "super_admin").First(&super).Error; err != nil {
+	if err := db.Where("code = ?", "super_admin").First(&super).Error; err != nil {
 		return nil
 	}
 	var target User
-	if err := a.db.First(&target, userID).Error; err != nil {
+	if err := db.First(&target, userID).Error; err != nil {
 		return nil
 	}
 	var association int64
-	a.db.Model(&UserRole{}).Where("user_id = ? AND role_id = ?", userID, super.ID).Count(&association)
+	db.Model(&UserRole{}).Where("user_id = ? AND role_id = ?", userID, super.ID).Count(&association)
 	if association == 0 {
 		return nil
 	}
@@ -619,7 +715,7 @@ func (a *App) ensureNotLastSuperUser(userID uint, newRoleIDs []uint) error {
 		}
 	}
 	var count int64
-	a.db.Table("users").Joins("JOIN user_roles ON user_roles.user_id = users.id").Where("user_roles.role_id = ? AND users.status = ?", super.ID, "ENABLED").Count(&count)
+	db.Table("users").Joins("JOIN user_roles ON user_roles.user_id = users.id").Where("user_roles.role_id = ? AND users.status = ?", super.ID, "ENABLED").Count(&count)
 	if count <= 1 {
 		return errors.New("at least one enabled super administrator must remain")
 	}
@@ -684,6 +780,12 @@ func (a *App) createRole(c *gin.Context) {
 		fail(c, 400, "INVALID_DATA_SCOPE", "invalid dataScope")
 		return
 	}
+	if identity, ok := currentIdentity(c); ok && !identity.IsSuper {
+		if scopeRank(dataScope) > scopeRank(authz.EffectiveScope(identitySubject(identity))) {
+			fail(c, http.StatusForbidden, "ROLE_SCOPE_ESCALATION", "cannot create a role with a broader data scope than your own")
+			return
+		}
+	}
 	role := Role{Code: code, Name: strings.TrimSpace(raw.Name), Description: strings.TrimSpace(raw.Description), Status: status, DataScope: dataScope, MenuPermissionVersion: 1, APIPermissionVersion: 1}
 	if err := a.dbFor(c).Create(&role).Error; err != nil {
 		conflictOrBad(c, err)
@@ -731,6 +833,12 @@ func (a *App) updateRole(c *gin.Context) {
 		fail(c, 400, "INVALID_DATA_SCOPE", "invalid dataScope")
 		return
 	}
+	if identity, ok := currentIdentity(c); ok && !identity.IsSuper {
+		if scopeRank(dataScope) > scopeRank(authz.EffectiveScope(identitySubject(identity))) {
+			fail(c, http.StatusForbidden, "ROLE_SCOPE_ESCALATION", "cannot assign a broader data scope than your own")
+			return
+		}
+	}
 	if status != "ENABLED" {
 		var setting SystemSetting
 		if a.dbFor(c).First(&setting, 1).Error == nil && setting.RegistrationEnabled && setting.RegistrationRoleID != nil && *setting.RegistrationRoleID == id {
@@ -776,8 +884,12 @@ func (a *App) deleteRole(c *gin.Context) {
 		return
 	}
 	err := a.dbFor(c).Transaction(func(tx *gorm.DB) error {
-		tx.Where("role_id = ?", id).Delete(&RoleMenuPermission{})
-		tx.Where("role_id = ?", id).Delete(&RoleAPIResource{})
+		if err := tx.Where("role_id = ?", id).Delete(&RoleMenuPermission{}).Error; err != nil {
+			return err
+		}
+		if err := tx.Where("role_id = ?", id).Delete(&RoleAPIResource{}).Error; err != nil {
+			return err
+		}
 		return tx.Delete(&role).Error
 	})
 	if err != nil {
@@ -801,8 +913,13 @@ func (a *App) getRolePermissions(c *gin.Context) {
 		return
 	}
 	var selectedMenus []Menu
-	a.dbFor(c).Table("menus").Joins("JOIN role_menu_permissions rmp ON rmp.menu_id = menus.id").Where("rmp.role_id = ?", id).Find(&selectedMenus)
-	var menuIDs, buttonIDs, apiIDs []uint
+	if err := a.dbFor(c).Table("menus").Joins("JOIN role_menu_permissions rmp ON rmp.menu_id = menus.id").Where("rmp.role_id = ?", id).Find(&selectedMenus).Error; err != nil {
+		fail(c, 500, "INTERNAL", "query menu permissions failed")
+		return
+	}
+	menuIDs := make([]uint, 0)
+	buttonIDs := make([]uint, 0)
+	apiIDs := make([]uint, 0)
 	for _, menu := range selectedMenus {
 		if menu.Type == "BUTTON" {
 			buttonIDs = append(buttonIDs, menu.ID)
@@ -810,7 +927,10 @@ func (a *App) getRolePermissions(c *gin.Context) {
 			menuIDs = append(menuIDs, menu.ID)
 		}
 	}
-	a.dbFor(c).Model(&RoleAPIResource{}).Where("role_id = ?", id).Pluck("api_resource_id", &apiIDs)
+	if err := a.dbFor(c).Model(&RoleAPIResource{}).Where("role_id = ?", id).Pluck("api_resource_id", &apiIDs).Error; err != nil {
+		fail(c, 500, "INTERNAL", "query API permissions failed")
+		return
+	}
 	menuETag, apiETag := fmt.Sprintf("\"%d\"", role.MenuPermissionVersion), fmt.Sprintf("\"%d\"", role.APIPermissionVersion)
 	ok(c, gin.H{"menu": gin.H{"menuIds": menuIDs, "buttonIds": buttonIDs, "version": role.MenuPermissionVersion, "etag": menuETag}, "api": gin.H{"apiResourceIds": apiIDs, "version": role.APIPermissionVersion, "etag": apiETag}, "menuIds": menuIDs, "buttonIds": buttonIDs, "apiResourceIds": apiIDs, "menuPermissionVersion": role.MenuPermissionVersion, "apiPermissionVersion": role.APIPermissionVersion})
 }

@@ -65,6 +65,7 @@ func departmentIDs(db *gorm.DB, root uint, includeChildren bool) ([]uint, error)
 	if !includeChildren {
 		return ids, nil
 	}
+	visited := map[uint]bool{root: true}
 	frontier := []uint{root}
 	for len(frontier) > 0 {
 		var children []uint
@@ -72,8 +73,15 @@ func departmentIDs(db *gorm.DB, root uint, includeChildren bool) ([]uint, error)
 		if err := departmentQuery.Where("parent_id IN ?", frontier).Pluck("id", &children).Error; err != nil {
 			return nil, err
 		}
-		frontier = children
-		ids = append(ids, children...)
+		next := make([]uint, 0, len(children))
+		for _, child := range children {
+			if !visited[child] {
+				visited[child] = true
+				next = append(next, child)
+				ids = append(ids, child)
+			}
+		}
+		frontier = next
 	}
 	return ids, nil
 }

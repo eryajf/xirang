@@ -1,17 +1,14 @@
-// Package controller owns HTTP binding and delegates each business group.
+// Package controller owns HTTP binding and application controller wiring.
 package controller
 
 import (
 	"io/fs"
 
 	systemcontroller "github.com/eryajf/xirang/controller/system"
-	"github.com/eryajf/xirang/logic"
-	"github.com/eryajf/xirang/service"
 )
 
 type Group struct {
 	System *systemcontroller.App
-	Logic  *logic.Group
 }
 
 func NewGroup(webFS fs.FS) (*Group, error) {
@@ -19,6 +16,5 @@ func NewGroup(webFS fs.FS) (*Group, error) {
 	if err != nil {
 		return nil, err
 	}
-	services := service.NewGroup(system.Database())
-	return &Group{System: system, Logic: logic.NewGroup(services)}, nil
+	return &Group{System: system}, nil
 }

@@ -9,18 +9,23 @@ import (
 
 	"github.com/eryajf/xirang/public/common"
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 )
 
 // Registrar is implemented by the application route host. Modules can only
-// add routes through the same metadata-backed path used by the core modules.
+// add routes through the same metadata-backed path used by the core modules,
+// and read the configured database handle for request-scoped queries.
 type Registrar interface {
 	Register(common.RouteMeta, gin.HandlerFunc)
+	DB() *gorm.DB
 }
 
-// Definition is the complete public route contribution of one business
-// module. Name is a stable lower-kebab identifier, not a display label.
+// Definition is the complete public contribution of one business module.
+// Name is a stable lower-kebab identifier, not a display label. Migrate is
+// optional and runs once during startup after core migrations succeed.
 type Definition struct {
 	Name     string
+	Migrate  func(*gorm.DB) error
 	Register func(Registrar)
 }
 

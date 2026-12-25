@@ -61,7 +61,16 @@
           </ElSelect>
         </ElFormItem>
         <ElFormItem label="默认时区">
-          <ElInput v-model="form.timezone" placeholder="Asia/Shanghai" />
+          <ElSelect
+            v-model="form.timezone"
+            filterable
+            allow-create
+            default-first-option
+            placeholder="请选择或输入 IANA 时区"
+            style="width: 100%"
+          >
+            <ElOption v-for="tz in commonTimezones" :key="tz" :label="tz" :value="tz" />
+          </ElSelect>
         </ElFormItem>
         <ElFormItem label="默认首页">
           <ElTreeSelect
@@ -102,11 +111,24 @@
   } from '@/api/system-manage'
   import SystemPageHeader from '@/components/business/system-page-header/index.vue'
   import { applySystemSettings } from '@/config/runtime'
+  import { isHttpError } from '@/utils/http/error'
 
   defineOptions({ name: 'SystemSettings' })
 
+  const commonTimezones = [
+    'Asia/Shanghai',
+    'Asia/Hong_Kong',
+    'Asia/Tokyo',
+    'Asia/Singapore',
+    'UTC',
+    'Europe/London',
+    'America/New_York',
+    'America/Los_Angeles'
+  ]
+
   const loading = ref(false)
   const saving = ref(false)
+  const initialLocale = ref<'zh-CN' | 'en-US'>('zh-CN')
   const roles = ref<RoleItem[]>([])
   const menus = ref<MenuItem[]>([])
   const form = reactive({
@@ -142,14 +164,17 @@
   async function load() {
     loading.value = true
     try {
-      const [settings, rolePage, menuTree] = await Promise.all([
+      const [settings, roleResult, menuResult] = await Promise.all([
         fetchSystemSettings(),
-        fetchGetRoleList({ current: 1, size: 500 }),
-        fetchGetMenuList()
+        fetchGetRoleList({ current: 1, size: 500 }, { showErrorMessage: false }).catch(() => ({
+          records: [] as RoleItem[]
+        })),
+        fetchGetMenuList({ showErrorMessage: false }).catch(() => [] as MenuItem[])
       ])
       Object.assign(form, settings)
-      roles.value = rolePage.records
-      menus.value = menuTree
+      initialLocale.value = settings.defaultLocale
+      roles.value = roleResult.records
+      menus.value = menuResult
     } finally {
       loading.value = false
     }
@@ -192,9 +217,18 @@
     saving.value = true
     try {
       const updated = await updateSystemSettings(form, `"${form.version}"`)
+      const localeChanged = updated.defaultLocale !== initialLocale.value
       Object.assign(form, updated)
-      applySystemSettings({ ...updated, homePath: updated.homePath || '' })
+      initialLocale.value = updated.defaultLocale
+      applySystemSettings(
+        { ...updated, homePath: updated.homePath || '' },
+        { forceLocale: localeChanged }
+      )
       ElMessage.success('系统设置已生效')
+    } catch (error) {
+      if (isHttpError(error) && error.key === 'VERSION_CONFLICT') {
+        await load()
+      }
     } finally {
       saving.value = false
     }

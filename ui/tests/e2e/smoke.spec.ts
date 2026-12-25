@@ -35,6 +35,8 @@ test('all system management pages load after session restoration', async ({ page
     ['/system/role', '角色管理'],
     ['/system/menu', '菜单管理'],
     ['/system/department', '部门管理'],
+    ['/system/dictionary', '字典管理'],
+    ['/system/file', '文件管理'],
     ['/system/api', 'API 管理'],
     ['/system/log', '操作日志'],
     ['/system/settings', '系统设置'],

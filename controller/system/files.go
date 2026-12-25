@@ -29,6 +29,9 @@ func (a *App) listFiles(c *gin.Context) {
 	if !identity.IsSuper {
 		query = query.Where("uploaded_by = ?", identity.User.ID)
 	}
+	if keyword := strings.TrimSpace(c.Query("keyword")); keyword != "" {
+		query = query.Where("original_name LIKE ?", "%"+keyword+"%")
+	}
 	var total int64
 	if err := query.Model(&SystemAsset{}).Count(&total).Error; err != nil {
 		fail(c, 500, "INTERNAL", "query files failed")
@@ -59,7 +62,7 @@ func (a *App) uploadFile(c *gin.Context) {
 		fail(c, 400, "INVALID_FILE", "file must be between 1 byte and 10 MiB")
 		return
 	}
-	contentType, stored, err := storeBusinessFile(a.cfg.BusinessFileDir, file, name)
+	contentType, stored, written, err := storeBusinessFile(a.cfg.BusinessFileDir, file, name)
 	if err != nil {
 		if errors.Is(err, errBusinessFileTooLarge) {
 			fail(c, 400, "INVALID_FILE", "file must not exceed 10 MiB")
@@ -71,7 +74,8 @@ func (a *App) uploadFile(c *gin.Context) {
 	path := filepath.Join(a.cfg.BusinessFileDir, stored)
 	registerRollback(c, func() { _ = os.Remove(path) })
 	identity, _ := currentIdentity(c)
-	asset := SystemAsset{Kind: businessFileKind, OriginalName: name, StoredName: stored, ContentType: contentType, Size: header.Size, UploadedBy: identity.User.ID}
+	uploaderID := identity.User.ID
+	asset := SystemAsset{Kind: businessFileKind, OriginalName: name, StoredName: stored, ContentType: contentType, Size: written, UploadedBy: &uploaderID}
 	if err := a.dbFor(c).Create(&asset).Error; err != nil {
 		_ = os.Remove(path)
 		fail(c, 500, "INTERNAL", "save file metadata failed")
@@ -97,7 +101,7 @@ func (a *App) downloadFile(c *gin.Context) {
 		return
 	}
 	identity, _ := currentIdentity(c)
-	if !identity.IsSuper && asset.UploadedBy != identity.User.ID {
+	if !identity.IsSuper && (asset.UploadedBy == nil || *asset.UploadedBy != identity.User.ID) {
 		fail(c, http.StatusForbidden, "FORBIDDEN", "file access is denied")
 		return
 	}
@@ -110,23 +114,48 @@ func (a *App) downloadFile(c *gin.Context) {
 		fail(c, 500, "INTERNAL", "read file failed")
 		return
 	}
+	c.Header("X-Content-Type-Options", "nosniff")
 	c.Header("Content-Type", asset.ContentType)
 	c.Header("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": asset.OriginalName}))
 	c.File(path)
 }
 
+func (a *App) deleteFile(c *gin.Context) {
+	id, okID := uintParam(c, "id")
+	if !okID {
+		return
+	}
+	var asset SystemAsset
+	if err := a.dbFor(c).Where("kind = ?", businessFileKind).First(&asset, id).Error; err != nil {
+		notFoundOrInternal(c, err, "file")
+		return
+	}
+	identity, _ := currentIdentity(c)
+	if !identity.IsSuper && (asset.UploadedBy == nil || *asset.UploadedBy != identity.User.ID) {
+		fail(c, http.StatusForbidden, "FORBIDDEN", "file access is denied")
+		return
+	}
+	if err := a.dbFor(c).Delete(&SystemAsset{}, asset.ID).Error; err != nil {
+		fail(c, 500, "INTERNAL", "delete file metadata failed")
+		return
+	}
+	path := filepath.Join(a.cfg.BusinessFileDir, filepath.Base(asset.StoredName))
+	registerPostCommit(c, func() { _ = os.Remove(path) })
+	ok(c, gin.H{"id": asset.ID})
+}
+
 var errBusinessFileTooLarge = errors.New("business file is too large")
 
-func storeBusinessFile(directory string, source io.Reader, originalName string) (contentType, stored string, err error) {
+func storeBusinessFile(directory string, source io.Reader, originalName string) (contentType, stored string, written int64, err error) {
 	header := make([]byte, 512)
 	n, readErr := source.Read(header)
 	if readErr != nil && readErr != io.EOF {
-		return "", "", readErr
+		return "", "", 0, readErr
 	}
 	contentType = http.DetectContentType(header[:n])
 	token, err := randomToken(18)
 	if err != nil {
-		return "", "", err
+		return "", "", 0, err
 	}
 	ext := strings.ToLower(filepath.Ext(originalName))
 	if len(ext) > 16 || strings.ContainsAny(ext, "/\\") {
@@ -136,7 +165,7 @@ func storeBusinessFile(directory string, source io.Reader, originalName string) 
 	destinationPath := filepath.Join(directory, stored)
 	destination, err := os.OpenFile(destinationPath, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o640)
 	if err != nil {
-		return "", "", err
+		return "", "", 0, err
 	}
 	succeeded := false
 	defer func() {
@@ -150,11 +179,11 @@ func storeBusinessFile(directory string, source io.Reader, originalName string) 
 	reader := io.MultiReader(bytes.NewReader(header[:n]), source)
 	written, copyErr := io.Copy(destination, io.LimitReader(reader, maxBusinessFile+1))
 	if copyErr != nil {
-		return "", "", copyErr
+		return "", "", 0, copyErr
 	}
 	if written > maxBusinessFile {
-		return "", "", errBusinessFileTooLarge
+		return "", "", 0, errBusinessFileTooLarge
 	}
 	succeeded = true
-	return contentType, stored, nil
+	return contentType, stored, written, nil
 }

@@ -59,6 +59,7 @@ func Register(r Registrar, handlers map[string]gin.HandlerFunc) {
 	register(http.MethodGet, "/api/v1/files", "file.list", "文件列表", "文件服务", common.AccessPermissioned)
 	register(http.MethodPost, "/api/v1/files", "file.upload", "上传文件", "文件服务", common.AccessPermissioned)
 	register(http.MethodGet, "/api/v1/files/:id/download", "file.download", "下载文件", "文件服务", common.AccessPermissioned)
+	register(http.MethodDelete, "/api/v1/files/:id", "file.delete", "删除文件", "文件服务", common.AccessPermissioned)
 	register(http.MethodGet, "/api/v1/dictionary-types", "dictionary.type.list", "字典类型列表", "字典管理", common.AccessPermissioned)
 	register(http.MethodPost, "/api/v1/dictionary-types", "dictionary.type.create", "创建字典类型", "字典管理", common.AccessPermissioned)
 	register(http.MethodPut, "/api/v1/dictionary-types/:id", "dictionary.type.update", "更新字典类型", "字典管理", common.AccessPermissioned)

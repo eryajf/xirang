@@ -61,16 +61,7 @@
               </p>
             </div>
 
-            <div class="flex-cb mt-2 text-sm">
-              <ElCheckbox v-model="formData.rememberPassword">{{
-                $t('login.rememberPwd')
-              }}</ElCheckbox>
-              <RouterLink class="text-theme" :to="{ name: 'ForgetPassword' }">{{
-                $t('login.forgetPwd')
-              }}</RouterLink>
-            </div>
-
-            <div style="margin-top: 30px">
+            <div style="margin-top: 24px">
               <ElButton
                 class="w-full custom-height"
                 type="primary"
@@ -129,9 +120,16 @@
 
   const formData = reactive({
     username: import.meta.env.DEV ? 'admin' : '',
-    password: import.meta.env.DEV ? 'Admin@123456' : '',
-    rememberPassword: true
+    password: import.meta.env.DEV ? 'Admin@123456' : ''
   })
+
+  const resolveSafeRedirect = (value: unknown): string => {
+    if (typeof value !== 'string') return '/'
+    if (!value.startsWith('/') || value.startsWith('//') || value.startsWith('/auth/login')) {
+      return '/'
+    }
+    return value
+  }
 
   const rules = computed<FormRules>(() => ({
     username: [{ required: true, message: t('login.placeholder.username'), trigger: 'blur' }],
@@ -177,9 +175,8 @@
       // 登录成功处理
       showLoginSuccessNotice()
 
-      // 获取 redirect 参数，如果存在则跳转到指定页面，否则跳转到首页
-      const redirect = route.query.redirect as string
-      router.push(redirect || '/')
+      // 获取 redirect 参数并校验为站内路径，防止开放重定向
+      router.push(resolveSafeRedirect(route.query.redirect))
     } catch (error) {
       // 处理 HttpError
       if (error instanceof HttpError) {

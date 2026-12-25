@@ -162,7 +162,9 @@ func validateBrandURL(value string) error {
 func (a *App) uploadAsset(c *gin.Context) {
 	// Uploaded assets are staged until the settings record references them. Clear
 	// abandoned staging files opportunistically while keeping a 24-hour grace period.
-	_ = cleanupStaleBrandAssets(a.db, a.cfg.UploadDir, time.Now().UTC().Add(-24*time.Hour))
+	_ = cleanupStaleBrandAssets(a.dbFor(c), a.cfg.UploadDir, time.Now().UTC().Add(-24*time.Hour))
+	const maxBrandAsset = 2 * 1024 * 1024
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxBrandAsset+1024*1024)
 	kind := strings.ToUpper(strings.TrimSpace(c.PostForm("kind")))
 	if kind != "LOGO" && kind != "FAVICON" {
 		fail(c, 400, "INVALID_ASSET_KIND", "kind must be LOGO or FAVICON")
@@ -170,11 +172,11 @@ func (a *App) uploadAsset(c *gin.Context) {
 	}
 	file, header, err := c.Request.FormFile("file")
 	if err != nil {
-		fail(c, 400, "INVALID_FILE", "file is required")
+		fail(c, 400, "INVALID_FILE", "file is required and must not exceed 2 MiB")
 		return
 	}
 	defer file.Close()
-	if header.Size <= 0 || header.Size > 2*1024*1024 {
+	if header.Size <= 0 || header.Size > maxBrandAsset {
 		fail(c, 400, "INVALID_FILE", "file must not exceed 2 MiB")
 		return
 	}
@@ -199,16 +201,22 @@ func (a *App) uploadAsset(c *gin.Context) {
 		fail(c, 500, "INTERNAL", "store asset failed")
 		return
 	}
-	_, copyErr := io.Copy(destination, io.LimitReader(file, 2*1024*1024+1))
+	written, copyErr := io.Copy(destination, io.LimitReader(file, maxBrandAsset+1))
 	closeErr := destination.Close()
 	if copyErr != nil || closeErr != nil {
 		_ = os.Remove(path)
 		fail(c, 500, "INTERNAL", "store asset failed")
 		return
 	}
+	if written <= 0 || written > maxBrandAsset {
+		_ = os.Remove(path)
+		fail(c, 400, "INVALID_FILE", "file must not exceed 2 MiB")
+		return
+	}
 	registerRollback(c, func() { _ = os.Remove(path) })
 	identity, _ := currentIdentity(c)
-	asset := SystemAsset{Kind: kind, OriginalName: filepath.Base(header.Filename), StoredName: stored, ContentType: contentType, Size: header.Size, URL: "/uploads/branding/" + stored, UploadedBy: identity.User.ID}
+	uploaderID := identity.User.ID
+	asset := SystemAsset{Kind: kind, OriginalName: filepath.Base(header.Filename), StoredName: stored, ContentType: contentType, Size: written, URL: "/uploads/branding/" + stored, UploadedBy: &uploaderID}
 	if err := a.dbFor(c).Create(&asset).Error; err != nil {
 		_ = os.Remove(path)
 		fail(c, 500, "INTERNAL", "save asset metadata failed")
@@ -223,7 +231,7 @@ func cleanupStaleBrandAssets(db *gorm.DB, uploadDir string, before time.Time) er
 		return err
 	}
 	var assets []SystemAsset
-	query := db.Where("created_at < ?", before.UTC())
+	query := db.Where("kind IN ? AND created_at < ?", []string{"LOGO", "FAVICON"}, before.UTC())
 	if setting.LogoURL != "" {
 		query = query.Where("url <> ?", setting.LogoURL)
 	}
