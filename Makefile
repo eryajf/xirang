@@ -3,12 +3,12 @@ OUTPUT_DIR := bin
 UI_DIR := ui
 LDFLAGS := -s -w
 
-.PHONY: help ui-install ui-manifest ui-check ui-build test test-e2e test-mysql build build-linux dev preview preview-core docker-build clean
+.PHONY: help ui-install ui-manifest ui-check-data ui-check ui-build test test-e2e test-mysql build build-linux dev preview preview-core docker-build clean
 
 help:
 	@echo "XiRang development targets"
 	@echo "  ui-install   Install frontend dependencies"
-	@echo "  ui-check     Check routes, demo data, types, lint and unit tests"
+	@echo "  ui-check     Check routes and demo data, build UI, lint and run unit tests"
 	@echo "  ui-build     Build Art Design Pro into ui/dist"
 	@echo "  test         Run Go vet/race tests and frontend checks"
 	@echo "  test-e2e     Run Playwright smoke tests (starts preview when needed)"
@@ -25,11 +25,13 @@ ui-install:
 ui-manifest:
 	pnpm --dir $(UI_DIR) routes:manifest
 
-ui-check:
+# Check the committed manifest before prebuild regenerates it.
+ui-check-data:
 	pnpm --dir $(UI_DIR) routes:check
 	pnpm --dir $(UI_DIR) navigation:check
 	pnpm --dir $(UI_DIR) demo-data:check
-	pnpm --dir $(UI_DIR) exec vue-tsc --noEmit
+
+ui-check: ui-check-data ui-build
 	pnpm --dir $(UI_DIR) lint
 	pnpm --dir $(UI_DIR) test:unit
 

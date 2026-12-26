@@ -37,7 +37,7 @@
 | --- | --- | --- |
 | Go 单个用例 | `go test ./controller/system -run '^TestLoginLimiterWindowAndSuccess$' -count=1` | 按需替换包路径和用例名 |
 | 前端单个文件 | `pnpm --dir ui exec vitest run src/views/system/role/permission-utils.spec.ts` | 全部单测用 `pnpm --dir ui test:unit` |
-| 前端综合检查 | `make ui-check` | 组件清单、菜单导航、演示数据、类型、ESLint 和 Vitest |
+| 前端综合检查 | `make ui-check` | 检查组件清单、菜单导航和演示数据，再由 Vite 构建并生成自动导入声明，最后执行类型检查、ESLint 和 Vitest |
 | 常规 CI 检查 | `make test` | 先执行前端综合检查，再执行 `go vet ./...` 和 `go test -race ./...`。CI 还会执行 `make build` |
 | 浏览器冒烟测试 | `make test-e2e` | 首次使用可运行 `pnpm --dir ui exec playwright install chromium`。默认复用或启动本地预览，依赖调试环境的默认管理员账号 |
 | MySQL 迁移和初始化 | `make test-mysql` | 仅将 `XIRANG_TEST_MYSQL_DSN` 指向独立测试库。设置后常规 Go 全量测试也会执行该用例，未设置时该用例跳过 |
