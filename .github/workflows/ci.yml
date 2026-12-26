@@ -12,13 +12,14 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: ui/package.json
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: 'pnpm'
           cache-dependency-path: ui/pnpm-lock.yaml
-      - name: Enable pnpm
-        run: corepack enable
       - name: Install UI dependencies
         run: pnpm --dir ui install --frozen-lockfile
       - name: Verify and build
