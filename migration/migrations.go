@@ -110,8 +110,7 @@ func Apply(db *gorm.DB) error {
 	}
 	if !applied {
 		if err := db.Transaction(func(tx *gorm.DB) error {
-			// Historical marker retained for databases created during early development.
-			// XiRang v1 starts from a fresh schema and does not support pre-v1 upgrades.
+			// Version 2 records a checkpoint without changing the schema.
 			return tx.Create(&SchemaMigration{Version: 2, AppliedAt: time.Now().UTC()}).Error
 		}); err != nil {
 			return err
@@ -256,7 +255,7 @@ func Apply(db *gorm.DB) error {
 	return nil
 }
 
-// upgradeSystemAssetsNullableUploader migrates legacy databases where
+// upgradeSystemAssetsNullableUploader updates schemas where
 // system_assets.uploaded_by was NOT NULL with ON DELETE RESTRICT to nullable
 // with ON DELETE SET NULL so users who uploaded files can still be deleted.
 func upgradeSystemAssetsNullableUploader(tx *gorm.DB) error {
@@ -589,7 +588,7 @@ func seedDemoTenant(tx *gorm.DB) error {
 			return err
 		}
 		roleID := viewer.ID
-		// Repair credentials created by the earlier predictable demo seed,
+		// Replace predictable demo credentials,
 		// including accounts that have since been enabled. Custom passwords
 		// are preserved. Invalidate access tokens and revoke refresh sessions
 		// together so an old refresh token cannot obtain a new access token.

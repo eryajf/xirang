@@ -9,7 +9,7 @@ export const WEB_LINKS = {
   // XiRang 项目主页
   GITHUB_HOME: 'https://cnb.cool/eryajf/xirang',
 
-  // XiRang 源码仓库（保留键名以兼容上游组件）
+  // XiRang 源码仓库
   GITHUB: 'https://cnb.cool/eryajf/xirang',
 
   // 个人博客
@@ -20,9 +20,6 @@ export const WEB_LINKS = {
 
   // 精简版本
   LiteVersion: 'https://www.artd.pro/docs/zh/guide/lite-version.html',
-
-  // v2.6.1版本
-  OldVersion: 'https://www.artd.pro/v2/',
 
   // 项目社区
   COMMUNITY: 'https://www.artd.pro/docs/zh/community/communicate.html',

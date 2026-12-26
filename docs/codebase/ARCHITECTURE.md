@@ -46,7 +46,6 @@ main.go -> routes.NewApplication -> controller group / Gin middleware
 
 - Authorization snapshots are explicitly process-local; a role or permission change does not propagate to other application instances.
 - `transactionAndAudit` holds one application-wide authorization lock for every mutation, so unrelated writes are serialized.
-- Most active business behavior currently lives in `controller/system/`; the placeholder `logic/` and `service/` packages do not yet provide a reusable feature-module pattern.
 
 ## 6) Evidence
 

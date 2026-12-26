@@ -7,9 +7,7 @@ import (
 	systemmodel "github.com/eryajf/xirang/model/system"
 )
 
-// These aliases are temporary package-boundary compatibility while handlers
-// are split into controller/logic/service. They ensure GORM sees precisely the
-// target root-layer models, rather than a second set of table definitions.
+// Type aliases keep handlers and migrations on the same GORM model definitions.
 type BaseModel = global.BaseModel
 type User = systemmodel.User
 type Role = systemmodel.Role

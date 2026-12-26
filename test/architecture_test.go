@@ -15,9 +15,9 @@ func TestRootLayerDirectoriesExist(t *testing.T) {
 	}
 }
 
-func TestLegacyInternalAdminIsRemoved(t *testing.T) {
-	legacy := filepath.Join("..", "internal", "admin")
-	if _, err := os.Stat(legacy); !os.IsNotExist(err) {
-		t.Fatalf("legacy implementation directory %q must not remain after root-layer migration", legacy)
+func TestAdminUsesRootLayers(t *testing.T) {
+	dir := filepath.Join("..", "internal", "admin")
+	if _, err := os.Stat(dir); !os.IsNotExist(err) {
+		t.Fatalf("admin code belongs in the root layers, unexpected directory %q", dir)
 	}
 }

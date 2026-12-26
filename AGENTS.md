@@ -1,6 +1,6 @@
 # XiRang 开发约定
 
-本文件适用于整个仓库。XiRang 是 Go + Gin + GORM 和 Vue 3 + TypeScript 的一体化后台模板。日常命令均从仓库根目录执行。部署配置见 [README](./README.md)，权限与模块接入见 [开发指南](./docs/development.md)。
+本文件适用于整个仓库。XiRang（息壤）是前后端一体化管理后台。后端使用 Go、Gin 和 GORM，前端使用 Vue 3 和 TypeScript。日常命令均从仓库根目录执行。部署配置见 [README](./README.md)，权限与模块接入见 [开发指南](./docs/development.md)。
 
 ## 本地开发
 
@@ -11,7 +11,7 @@
 
 ## 后端
 
-- Go 代码用 `gofmt` 格式化。沿用现有目录，实体放在 `model/<模块>`，请求处理放在 `controller/<模块>`，路由放在 `routes/<模块>`，编译期注册放在 `modules/`。不要恢复旧的 `internal/admin` 结构。
+- Go 代码用 `gofmt` 格式化。沿用现有目录，实体放在 `model/<模块>`，请求处理放在 `controller/<模块>`，路由放在 `routes/<模块>`，编译期注册放在 `modules/`。
 - 所有 `/api/v1` 接口通过 `RouteMeta` 声明名称、分组、方法、路径和访问类型。新增业务权限接口使用 `PERMISSIONED`，禁止在数据库里手改路由信息。
 - 列表、详情和写操作使用一致的数据范围。先按当前用户权限查找目标，再读写。前端隐藏按钮不能代替后端鉴权。
 - 模块处理函数通过 `common.RequestDB(c, db)` 加入请求事务。检查数据库错误，返回错误响应后立即结束处理。表结构变更沿用 `migration/` 的版本化迁移或模块的 `Migrate` 钩子，兼顾 SQLite 和 MySQL，种子数据可重复执行。

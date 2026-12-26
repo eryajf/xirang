@@ -7,21 +7,21 @@
 | `main.go` | Starts the HTTP server and embeds frontend assets | `main.go` |
 | `config/` | Environment parsing and startup safety checks | `config/config.go` |
 | `controller/` | HTTP handlers, request handling, authorization and response concerns | `controller/system/app.go` |
-| `logic/`, `service/` | Reserved business and persistence layer packages | `logic/a_enter.go`, `service/a_enter.go` |
-| `model/` | Persisted entities plus request/response DTO packages | `model/system/entities.go` |
+| `cmd/xirang/` | Business module scaffolding CLI | `cmd/xirang/main.go` |
+| `modules/` | Compile-time business module registry | `modules/registry.go` |
+| `model/` | Persisted GORM entities | `model/system/entities.go` |
 | `routes/` | Composition root and route metadata registrations | `routes/a_enter.go`, `routes/system/register.go` |
 | `middleware/` | Request ID and CORS middleware | `middleware/request.go` |
 | `migration/` | Versioned schema setup and system seed data | `migration/migrations.go` |
 | `public/` | Shared database, route metadata, security and HTTP helpers | `public/common/route_meta.go` |
 | `ui/` | Vue 3 application and its test/tooling configuration | `ui/package.json` |
 | `docs/` | API and secondary-development documentation | `README.md`, `docs/development.md` |
-| `tmp/` | Local reference/source material not part of the deliverable | `README.md` |
 
 ## 2) Entry Points
 
 - Main runtime entry: `main.go`.
 - Application composition: `routes.NewApplication` -> `controller.NewGroup`.
-- Secondary entry points: no separate worker or CLI is registered; `Makefile` supplies developer workflows.
+- The `cmd/xirang` CLI generates business modules. The `Makefile` supplies development workflows.
 - The production image builds the UI before the Go executable and embeds it into the executable.
 
 ## 3) Module Boundaries
@@ -30,7 +30,7 @@
 |---|---|---|
 | `routes/` | Route registration and declarative route metadata | Business rule implementation |
 | `controller/system/` | Handler binding, authentication, authorization, audit and transaction orchestration | New unrelated domain modules without a clear boundary |
-| `model/` | GORM entities and transport DTOs | HTTP implementation details |
+| `model/` | GORM entities | HTTP implementation details |
 | `migration/` | Schema versions and idempotent seeds | Request-time business logic |
 | `ui/src/views/` | Vue pages and page-local modules | Backend authorization decisions |
 
